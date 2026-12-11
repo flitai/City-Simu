@@ -4,31 +4,41 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>City Simu 数字城市可视化底座</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232563eb'/><path fill='%23fff' d='M7 25V13h6v12zm8 0V7h7v18zm9 0v-9h2v9z'/></svg>" />
   </head>
   <body>
-    <div id="map"></div>
-    <aside id="panel">
-      <header>
-        <h1>City Simu</h1>
-        <span id="conn" class="conn off">未连接</span>
-      </header>
-      <label class="row">城市
-        <select id="city"></select>
-      </label>
-      <section>
-        <h2>实时统计</h2>
-        <div id="counts"></div>
-      </section>
-      <section>
-        <h2>图层</h2>
-        <div id="layers"></div>
-      </section>
-      <section>
-        <h2>数据源</h2>
-        <div id="sources" class="small">等待数据…</div>
-      </section>
-      <footer class="small" id="footer"></footer>
+    <aside id="side">
+      <h1>City Simu<small>数字城市可视化底座 · 实时车辆与骑手</small></h1>
+      <div id="scroll">
+        <div class="grp"><div class="t">城市</div>
+          <select id="city"></select>
+        </div>
+        <div class="grp"><div class="t">图层</div><div id="layers"></div></div>
+        <div class="grp"><div class="t">电动车状态</div><div id="evStates"></div></div>
+        <div class="grp"><div class="t">骑手状态</div><div id="riderStates"></div></div>
+        <div class="grp"><div class="t">充电站状态</div><div id="stationStates"></div></div>
+        <div class="grp"><div class="t">底图</div>
+          <select id="base">
+            <option value="offline">离线（本地矢量瓦片）</option>
+            <option value="online">在线</option>
+          </select>
+          <label class="row gap"><input type="checkbox" id="hill" />
+            <span class="n">山体阴影（DEM）</span><span class="c" id="hillNote"></span></label>
+          <label class="row gap"><input type="checkbox" id="bldg" checked />
+            <span class="n">3D 建筑</span><span class="c" id="bldgNote"></span></label>
+          <div class="hint" id="baseHint"></div>
+          <div class="hint" id="credit">底图 <span id="baseAttrib"></span></div>
+        </div>
+        <div class="grp"><div class="t">数据源</div>
+          <div id="sources" class="empty">等待数据…</div>
+        </div>
+      </div>
+      <div id="count"><span id="conn" class="conn off">未连接</span><span id="online"></span></div>
     </aside>
+    <div id="wrap">
+      <div id="map"></div>
+      <div id="boot">正在连接数据网关…</div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

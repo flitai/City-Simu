@@ -9,6 +9,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': gateway,
+      '/tiles': gateway,   // 本地底图瓦片（PMTiles 走 Range 请求）
       '/ws': { target: gateway.replace(/^http/, 'ws'), ws: true },
     },
   },

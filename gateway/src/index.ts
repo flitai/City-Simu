@@ -1,16 +1,20 @@
 // 数据接入网关：UDP(Protobuf) -> 校验/去重/坐标转换 -> 内存状态 -> WebSocket 推送前端
 // 环境变量：UDP_PORT(默认 9000)  HTTP_PORT(默认 8080)  PUSH_MS(默认 500)  OFFLINE_MS(默认 30000)
+//           TILES_DIR(本地底图目录，默认 <项目>/tiles)
 import dgram from 'node:dgram';
+import fs from 'node:fs';
 import http from 'node:http';
+import path from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { decodeEnvelope, SCHEMA_VERSION, CoordSystem, EntityState, type EnvelopeObj, type PositionObj } from '../../shared/proto.ts';
 import { gcj02ToWgs84, bd09ToWgs84 } from '../../shared/geo.ts';
-import { listCities, loadCity, loadStations, loadStores } from '../../shared/config.ts';
+import { listCities, loadCity, loadStations, loadStores, CONFIG_DIR } from '../../shared/config.ts';
 
 const UDP_PORT = Number(process.env.UDP_PORT ?? 9000);
 const HTTP_PORT = Number(process.env.HTTP_PORT ?? 8080);
 const PUSH_MS = Number(process.env.PUSH_MS ?? 500);
 const OFFLINE_MS = Number(process.env.OFFLINE_MS ?? 30000);
+const TILES_DIR = path.resolve(process.env.TILES_DIR ?? path.join(CONFIG_DIR, '../tiles'));
 
 // ---------------- 状态 ----------------
 interface Entity {
@@ -194,11 +198,88 @@ function json(res: http.ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' });
   res.end(JSON.stringify(body));
 }
+// ---------------- 本地底图（PMTiles 矢量瓦片 + DEM 高程瓦片）----------------
+// 浏览器端的 pmtiles 库用 HTTP Range 从单个大文件里按字节区间取瓦片，所以这里必须
+// 正确实现 Range（返回 206 + Content-Range）。忽略 Range 的服务器会对每个瓦片请求
+// 返回整个文件，planet.pmtiles 有一百多 GB。
+// 只放行两种路径：<名字>.pmtiles 和 dem/{z}/{x}/{y}.png。文件可以是指向项目外的符号链接。
+const TILE_PATH = /^(?:[\w.-]+\.pmtiles|dem\/\d+\/\d+\/\d+\.png)$/;
+
+// PMTiles v3 文件头固定 127 字节：第 100、101 字节是最小、最大缩放级，
+// 第 102 字节起是 4 个 int32（1e-7 度）的范围：西、南、东、北。
+function listTiles() {
+  const pmtiles: { name: string; bytes: number; minZoom: number; maxZoom: number; bounds: number[] }[] = [];
+  let names: string[] = [];
+  try { names = fs.readdirSync(TILES_DIR); } catch { /* 目录不存在：没有本地底图 */ }
+  for (const name of names) {
+    if (!name.endsWith('.pmtiles') || !TILE_PATH.test(name)) continue;
+    try {
+      const file = path.join(TILES_DIR, name);
+      const head = Buffer.alloc(127);
+      const fd = fs.openSync(file, 'r');
+      try { if (fs.readSync(fd, head, 0, 127, 0) < 127) continue; } finally { fs.closeSync(fd); }
+      if (head.toString('latin1', 0, 7) !== 'PMTiles' || head[7] !== 3) continue;
+      pmtiles.push({
+        name, bytes: fs.statSync(file).size, minZoom: head[100], maxZoom: head[101],
+        bounds: [102, 106, 110, 114].map((o) => head.readInt32LE(o) / 1e7),
+      });
+    } catch { /* 断开的符号链接或无权限：跳过 */ }
+  }
+  return { pmtiles, dem: fs.existsSync(path.join(TILES_DIR, 'dem/0/0/0.png')) };
+}
+
+function serveTile(req: http.IncomingMessage, res: http.ServerResponse, rel: string) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'method not allowed' });
+  if (!TILE_PATH.test(rel)) return json(res, 404, { error: 'not found' });
+  const file = path.join(TILES_DIR, rel);
+  let size: number;
+  try {
+    const st = fs.statSync(file);
+    if (!st.isFile()) return json(res, 404, { error: 'not found' });
+    size = st.size;
+  } catch { return json(res, 404, { error: 'not found' }); }
+
+  const head: Record<string, string | number> = {
+    'content-type': rel.endsWith('.png') ? 'image/png' : 'application/octet-stream',
+    'accept-ranges': 'bytes',
+    'access-control-allow-origin': '*',
+    'access-control-expose-headers': 'content-range, accept-ranges',
+  };
+  if (rel.endsWith('.png')) head['cache-control'] = 'public, max-age=86400';
+
+  let start = 0, end = size - 1, code = 200;
+  const range = req.headers.range;
+  if (range) {
+    // 支持 bytes=a-b、bytes=a-、bytes=-n 三种写法；不支持一次请求多个区间
+    const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+    if (!m || (m[1] === '' && m[2] === '')) return json(res, 400, { error: 'malformed range' });
+    if (m[1] === '') { start = Math.max(0, size - Number(m[2])); } else {
+      start = Number(m[1]);
+      if (m[2] !== '') end = Math.min(end, Number(m[2]));
+    }
+    if (start > end || start >= size) {
+      res.writeHead(416, { ...head, 'content-range': `bytes */${size}` });
+      return res.end();
+    }
+    head['content-range'] = `bytes ${start}-${end}/${size}`;
+    code = 206;
+  }
+  head['content-length'] = end - start + 1;
+  res.writeHead(code, head);
+  if (req.method === 'HEAD' || size === 0) return res.end();
+  const stream = fs.createReadStream(file, { start, end });
+  stream.on('error', () => res.destroy());
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
   const parts = url.pathname.split('/').filter(Boolean); // api, cities, :id, stations
   try {
+    if (parts[0] === 'tiles') return serveTile(req, res, parts.slice(1).join('/'));
     if (parts[0] !== 'api') return json(res, 404, { error: 'not found' });
+    if (parts[1] === 'tiles') return json(res, 200, listTiles());
     if (parts[1] === 'cities' && parts.length === 2) return json(res, 200, listCities().map(({ city_id, name, center, zoom }) => ({ city_id, name, center, zoom })));
     if (parts[1] === 'cities' && parts.length >= 3) {
       if (!/^[a-z0-9_-]+$/i.test(parts[2])) return json(res, 400, { error: 'bad city id' });

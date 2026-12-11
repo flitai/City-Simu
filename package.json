@@ -12,6 +12,7 @@
     "build": "vite build web",
     "gen:static": "tsx scripts/gen-sample-static.ts",
     "fetch:roads": "tsx scripts/fetch-osm-roads.ts",
+    "extract:roads": "tsx scripts/extract-roads.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "engines": {
@@ -26,10 +27,13 @@
     "@deck.gl/core": "^9.4.2",
     "@deck.gl/layers": "^9.4.2",
     "@deck.gl/mapbox": "^9.4.2",
+    "@mapbox/vector-tile": "^3.0.0",
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "concurrently": "^10.1.0",
     "maplibre-gl": "^6.22.0",
+    "pbf": "^5.2.1",
+    "pmtiles": "^4.5.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"

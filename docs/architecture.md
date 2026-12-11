@@ -53,7 +53,7 @@ UDP 模拟器(开发用) ─────────────┘
 
 每个城市一份配置文件 `config/cities/<city_id>.json`，包含中心点、缩放级别、范围、底图来源和静态图层（行政区、充电站、门店 POI）。切换城市只需换配置，见 `config/cities/beijing.json`。
 
-底图默认用 OpenFreeMap 在线矢量瓦片（免费、无需密钥），加载失败时自动退回纯色背景。以后需要完全离线时，可改用 Protomaps 的 PMTiles 本地文件。
+底图默认用本地的 Protomaps 矢量瓦片（`tiles/*.pmtiles`）：网关的 `/tiles/` 支持 HTTP Range，浏览器端的 pmtiles 库按需读取字节区间，样式在 `web/src/basemap.ts` 里生成，不依赖外网。可在页面上切换为 OpenFreeMap 在线底图；本地没有瓦片时自动用在线底图，两者都不可用时退回纯色背景。界面样式和底图渲染方式沿用 Airports 项目。
 
 ## 7. 开发用模拟器
 

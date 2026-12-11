@@ -2,3 +2,5 @@ node_modules/
 dist/
 .DS_Store
 *.log
+# 本地底图数据（几十到上百 GB，不进版本库）
+tiles/

@@ -20,9 +20,16 @@ way["highway"~"^(${Object.keys(SPEED).join('|')})$"](${s},${w},${n},${e});
 out body qt;`;
 
 console.log(`正在从 ${url} 下载 ${city.name} 路网，范围 ${city.bounds.join(', ')} ...`);
-const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: query }) });
+// 公共 Overpass 服务要求请求带有能说明来源的 User-Agent，Node 默认的会被限流或拒绝
+const res = await fetch(url, {
+  method: 'POST', body: new URLSearchParams({ data: query }),
+  headers: { 'User-Agent': 'city-simu-road-fetch/0.1 (one-off city road network download)' },
+});
 if (!res.ok) throw new Error(`Overpass 返回 ${res.status}: ${await res.text()}`);
-const data = (await res.json()) as { elements: any[] };
+const data = (await res.json()) as { elements?: any[]; error?: string; remark?: string };
+// 服务端拒绝或超时时也可能返回 200，正文里只有 error 或 remark
+if (!Array.isArray(data.elements)) throw new Error(`Overpass 没有返回数据: ${data.error ?? data.remark ?? JSON.stringify(data).slice(0, 300)}`);
+if (data.remark) console.warn(`Overpass 提示: ${data.remark}`);
 
 const coords = new Map<number, [number, number]>();
 for (const el of data.elements) if (el.type === 'node') coords.set(el.id, [el.lon, el.lat]);

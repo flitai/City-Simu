@@ -16,7 +16,7 @@ npm run dev
 
 | 进程 | 作用 | 端口 |
 |---|---|---|
-| gateway | 数据接入网关：收 UDP、解码、去重、推送 | UDP 9000，HTTP/WebSocket 8080 |
+| gateway | 数据接入网关：收 UDP、解码、去重、推送；提供本地底图瓦片 | UDP 9000，HTTP/WebSocket 8080 |
 | sim | 模拟器：6000 辆电动车 + 6000 名骑手，每秒上报 | 发往 UDP 9000 |
 | web | 前端开发服务器 | 5173 |
 
@@ -31,7 +31,7 @@ EV_COUNT=10000 RIDER_COUNT=10000 npm run sim     # 调整规模
 LOSS=0.05 REORDER=0.02 npm run sim               # 模拟 5% 丢包、2% 乱序
 ```
 
-网关：`UDP_PORT`（默认 9000）、`HTTP_PORT`（默认 8080）、`PUSH_MS`（推送间隔，默认 500 毫秒）、`OFFLINE_MS`（多久没数据算离线，默认 30000 毫秒）。
+网关：`UDP_PORT`（默认 9000）、`HTTP_PORT`（默认 8080）、`PUSH_MS`（推送间隔，默认 500 毫秒）、`OFFLINE_MS`（多久没数据算离线，默认 30000 毫秒）、`TILES_DIR`（本地底图目录，默认 `tiles/`）。
 
 ## 接入真实数据
 
@@ -51,11 +51,18 @@ LOSS=0.05 REORDER=0.02 npm run sim               # 模拟 5% 丢包、2% 乱序
 
 ## 路网
 
-模拟器默认使用按北京环路大致尺寸生成的方格示意路网，所以车辆会穿过底图上的建筑。运行下面的命令可以从 OpenStreetMap 下载北京真实主干路网，之后模拟器自动改用它：
+模拟器优先使用 `config/cities/<城市>/roads.json` 里的真实主干路网；没有这个文件时，使用按北京环路大致尺寸生成的方格示意路网（车辆不沿真实道路走，会穿过建筑）。北京的 `roads.json` 已经生成。
+
+生成 `roads.json` 有两种办法，改完后重新启动 `npm run dev` 生效：
 
 ```bash
-npm run fetch:roads -- beijing
+npm run extract:roads -- beijing    # 从本地 tiles/*.pmtiles 提取，不需要联网（需要档案不低于 z12）
+npm run fetch:roads -- beijing      # 从 OpenStreetMap 的 Overpass 服务下载
 ```
+
+- `extract:roads` 从矢量瓦片里取出高速到三级道路，自己把路口接起来。瓦片里没有单行和限速信息，路段一律双向，限速按道路等级取默认值。
+- `fetch:roads` 得到的是 OpenStreetMap 原始拓扑，带限速标签。公共 Overpass 服务可能限流或拒绝请求，可用环境变量 `OVERPASS_URL` 换一个服务地址。
+- 删除 `roads.json` 即回到方格示意路网。
 
 真实数据接入后，车辆位置来自外部系统，与路网无关。
 
@@ -67,7 +74,30 @@ npm run fetch:roads -- beijing
 
 ## 底图
 
-默认使用 OpenFreeMap 的在线矢量底图（免费、无需密钥），在 `config/cities/<城市>.json` 的 `basemap.style` 中可换成任何 MapLibre 样式地址。底图加载失败时会自动切换为纯色背景，动态数据照常显示。
+底图有两种，在页面侧栏「底图」一组里切换：
+
+| 选项 | 数据来源 | 说明 |
+|---|---|---|
+| 离线（默认） | `tiles/` 下的 Protomaps 矢量瓦片（`.pmtiles`） | 不依赖外网。样式在 [`web/src/basemap.ts`](web/src/basemap.ts) 里生成 |
+| 在线 | `config/cities/<城市>.json` 的 `basemap.style` | 默认是 OpenFreeMap，可换成任何 MapLibre 样式地址 |
+
+`tiles/` 下没有可用的 `.pmtiles` 时自动用在线底图；在线底图 8 秒内加载不出来时换回本地底图；两者都不可用时显示纯色背景，动态数据照常显示。
+
+**本地瓦片目录**（不进版本库，可以是符号链接）：
+
+```
+tiles/
+  planet.pmtiles           Protomaps 全球矢量底图，z0-15，含建筑高度
+  global-z9.pmtiles        只到 z9 的小档案，放大后无新细节、无建筑
+  dem/{z}/{x}/{y}.png      高程瓦片（terrarium 编码，z0-8），用于山体阴影
+```
+
+- 目录里有多个 `.pmtiles` 时，页面自动选覆盖城市中心、缩放级最高的一个。
+- 瓦片由网关的 `/tiles/` 提供，浏览器用 HTTP Range 从单个大文件里按需读取。瓦片放在别处时，用环境变量 `TILES_DIR` 指定目录。
+- 「3D 建筑」需要档案缩放级不低于 z11，放大到 z14 以上才显示；「山体阴影」需要 `tiles/dem/`。
+- 瓦片的下载方法见 Airports 项目的 `TILES.md` 和 `OFFLINE.md`。
+
+界面样式和底图渲染方式沿用 Airports 项目。拉丁字形内嵌在 [`web/src/vendor/glyphs.ts`](web/src/vendor/glyphs.ts)（Noto Sans Regular，SIL OFL 1.1），中文标注用系统字体渲染。底图数据 © OpenStreetMap 贡献者（ODbL），出处显示在侧栏。
 
 ## 目录
 
@@ -78,6 +108,7 @@ gateway/     数据接入网关
 simulator/   UDP 模拟器
 web/         前端
 config/      城市配置和静态数据
+tiles/       本地底图瓦片（不进版本库）
 scripts/     数据生成、路网下载脚本
 docs/        架构和协议说明
 ```
