@@ -1,0 +1,37 @@
+{
+  "name": "city-simu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "数字城市可视化底座：UDP + Protobuf 实时接入，MapLibre GL + deck.gl 显示",
+  "scripts": {
+    "dev": "concurrently -k -n gateway,sim,web -c blue,green,magenta \"npm:gateway\" \"npm:sim\" \"npm:web\"",
+    "gateway": "tsx gateway/src/index.ts",
+    "sim": "tsx simulator/src/index.ts",
+    "web": "vite web",
+    "build": "vite build web",
+    "gen:static": "tsx scripts/gen-sample-static.ts",
+    "fetch:roads": "tsx scripts/fetch-osm-roads.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "protobufjs": "^8.8.1",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@deck.gl/aggregation-layers": "^9.4.2",
+    "@deck.gl/core": "^9.4.2",
+    "@deck.gl/layers": "^9.4.2",
+    "@deck.gl/mapbox": "^9.4.2",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "concurrently": "^10.1.0",
+    "maplibre-gl": "^6.22.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

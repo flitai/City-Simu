@@ -1,0 +1,26 @@
+html, body { margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+#map { position: absolute; inset: 0; }
+#panel {
+  position: absolute; top: 12px; left: 12px; width: 290px; max-height: calc(100% - 24px); overflow: auto;
+  background: rgba(255, 255, 255, 0.94); border-radius: 10px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+  padding: 12px 14px; font-size: 13px; color: #222; z-index: 2;
+}
+header { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 17px; margin: 0; }
+h2 { font-size: 13px; margin: 12px 0 6px; color: #555; border-top: 1px solid #eee; padding-top: 10px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+select { flex: 1; padding: 3px; }
+.conn { font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+.conn.on { background: #e3f6e8; color: #1b7f3b; }
+.conn.off { background: #fde8e8; color: #b42318; }
+.group-title { display: flex; justify-content: space-between; font-weight: 600; margin: 6px 0 2px; }
+.state { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 1px 0; user-select: none; }
+.state.hidden { opacity: 0.35; }
+.state .n { margin-left: auto; font-variant-numeric: tabular-nums; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.small { font-size: 12px; color: #555; }
+#layers label { display: block; padding: 2px 0; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 1px 2px; font-variant-numeric: tabular-nums; }
+td:not(:first-child) { text-align: right; }
+.deck-tooltip { font-size: 12px !important; line-height: 1.5; }

@@ -1,0 +1,25 @@
+{
+  "city_id": "beijing",
+  "name": "北京",
+  "center": [116.3975, 39.9087],
+  "zoom": 11,
+  "pitch": 40,
+  "bounds": [116.18, 39.73, 116.62, 40.09],
+  "basemap": {
+    "style": "https://tiles.openfreemap.org/styles/positron",
+    "fallback_background": "#eef0f3"
+  },
+  "static": {
+    "stations": "beijing/stations.json",
+    "stores": "beijing/stores.json"
+  },
+  "simulator": {
+    "road_network": "beijing/roads.json",
+    "grid": {
+      "half_width_km": 15,
+      "half_height_km": 14,
+      "spacing_m": 800,
+      "rings_km": [[4.0, 4.6], [6.4, 6.4], [9.6, 8.8], [14.4, 12.8]]
+    }
+  }
+}

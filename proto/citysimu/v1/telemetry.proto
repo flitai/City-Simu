@@ -1,0 +1,129 @@
+// City Simu 实时数据格式 v1
+// 传输：UDP，每个数据报承载且仅承载一个 Envelope。
+// 建议单个数据报序列化后 <= 1400 字节（避免 IP 分片），发送端按此拆分批次。
+syntax = "proto3";
+
+package citysimu.v1;
+
+option java_package = "com.citysimu.v1";
+option go_package = "citysimu/v1;citysimuv1";
+
+// ---------- 外层信封 ----------
+
+message Envelope {
+  // 格式主版本，当前为 1。网关拒收不认识的主版本。
+  uint32 schema_version = 1;
+  // 数据源标识，例如 "ev-platform-a"、"rider-platform-b"。
+  string source_id = 2;
+  // 每个 source_id 内单调递增的序号，网关用于去重、乱序和丢包统计。
+  uint64 seq = 3;
+  // 发送时刻，Unix 毫秒（UTC）。
+  int64 sent_at_ms = 4;
+  // 城市标识，例如 "beijing"，与城市配置文件对应。
+  string city_id = 5;
+  // 本包内坐标所用坐标系，网关统一转换为 WGS84 后再推送给前端。
+  CoordSystem coord_system = 6;
+
+  oneof payload {
+    PositionBatch positions = 10;     // 车辆、骑手位置（高频）
+    StationStatusBatch stations = 11; // 充电站状态（低频）
+    Heartbeat heartbeat = 12;         // 心跳，无数据时也定期发送
+  }
+}
+
+enum CoordSystem {
+  COORD_SYSTEM_UNSPECIFIED = 0; // 视为 WGS84
+  WGS84 = 1;
+  GCJ02 = 2; // 高德、腾讯等国内地图坐标
+  BD09 = 3;  // 百度坐标
+}
+
+// ---------- 位置数据 ----------
+
+message PositionBatch {
+  repeated Position items = 1;
+}
+
+enum EntityType {
+  ENTITY_TYPE_UNSPECIFIED = 0;
+  ELECTRIC_VEHICLE = 1;
+  DELIVERY_RIDER = 2;
+}
+
+message Position {
+  // 实体在数据源内的唯一 ID。
+  string entity_id = 1;
+  EntityType entity_type = 2;
+  // 定位时刻，Unix 毫秒（UTC）。可能早于 Envelope.sent_at_ms。
+  int64 ts_ms = 3;
+  // 经纬度，单位 1e-7 度（约 1 厘米精度），定长 4 字节。
+  sfixed32 lon_e7 = 4;
+  sfixed32 lat_e7 = 5;
+  // 速度，单位 0.1 米/秒。
+  uint32 speed_dmps = 6;
+  // 航向，单位 0.1 度，正北为 0，顺时针。
+  uint32 heading_ddeg = 7;
+  EntityState state = 8;
+
+  oneof detail {
+    EvDetail ev = 20;
+    RiderDetail rider = 21;
+  }
+}
+
+// 车辆和骑手共用一个状态枚举，前端按状态着色。
+enum EntityState {
+  ENTITY_STATE_UNSPECIFIED = 0;
+  OFFLINE = 1;
+  IDLE = 2;          // 空闲
+  // 车辆
+  DRIVING = 10;
+  SEEKING_CHARGER = 11; // 寻找充电桩
+  QUEUING = 12;         // 排队等桩
+  CHARGING = 13;
+  // 骑手
+  TO_PICKUP = 20;  // 前往取餐/取货
+  AT_PICKUP = 21;  // 在店等待
+  DELIVERING = 22; // 配送中
+}
+
+message EvDetail {
+  // 电量百分比 0-100。
+  uint32 soc_pct = 1;
+  // 剩余续航，单位公里。
+  uint32 range_km = 2;
+  // 正在充电或排队的站点 ID，没有则留空。
+  string station_id = 3;
+}
+
+message RiderDetail {
+  // 手上未完成订单数。
+  uint32 active_orders = 1;
+  // 所属站点或商圈 ID，可选。
+  string zone_id = 2;
+  // 交通工具：0 未知，1 电动自行车，2 摩托车，3 汽车，4 步行。
+  uint32 vehicle_kind = 3;
+}
+
+// ---------- 充电站状态 ----------
+
+message StationStatusBatch {
+  repeated StationStatus items = 1;
+}
+
+message StationStatus {
+  string station_id = 1;
+  int64 ts_ms = 2;
+  uint32 total_ports = 3;
+  uint32 available_ports = 4;
+  uint32 queue_length = 5;
+  // 当前站点总功率，单位千瓦。
+  uint32 power_kw = 6;
+}
+
+// ---------- 心跳 ----------
+
+message Heartbeat {
+  // 数据源当前在线实体数，便于核对丢包。
+  uint32 online_entities = 1;
+}
