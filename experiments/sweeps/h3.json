@@ -1,0 +1,34 @@
+{
+  "note": "H3 充电设施：每车桩数 0.03、0.05、0.2（0.1 在 h1 里），场站式布局（20 个站，每车 0.1 个桩），桩功率 60 千瓦",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "R2",
+        "R3",
+        "R4-H1",
+        "R5"
+      ],
+      "seeds": "1..5",
+      "sets": [
+        [
+          "ridehail.stations.ports_per_vehicle=0.03"
+        ],
+        [
+          "ridehail.stations.ports_per_vehicle=0.05"
+        ],
+        [
+          "ridehail.stations.ports_per_vehicle=0.2"
+        ],
+        [
+          "ridehail.stations.layout=depot",
+          "ridehail.stations.count=20"
+        ],
+        [
+          "ridehail.stations.kw=60",
+          "ridehail.vehicle.vehicle_max_kw=60"
+        ]
+      ]
+    }
+  ]
+}

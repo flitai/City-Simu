@@ -1,0 +1,27 @@
+{
+  "note": "H7 的标称规模一档：标称场景种子 1 的 R1、R3、R5 和 R5 的提速变体各单独运行一次（并行数 1），用于计时和逐字节核对",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "R1",
+        "R3",
+        "R5"
+      ],
+      "seeds": "1..1"
+    },
+    {
+      "scenario": "base",
+      "policies": [
+        "R5"
+      ],
+      "seeds": "1..1",
+      "popts": [
+        {
+          "mix_mass": 0.9,
+          "lp_horizon": 5400
+        }
+      ]
+    }
+  ]
+}

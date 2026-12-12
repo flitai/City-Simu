@@ -1,0 +1,38 @@
+{
+  "note": "D-5 批量间隔与并单上限：D3 的批量间隔 15、60、120 秒（标称 30 秒在 d1 里），以及一束最多 2 单",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "D3"
+      ],
+      "seeds": "1..5",
+      "popts": [
+        {
+          "batch_s": 15
+        },
+        {
+          "batch_s": 60
+        },
+        {
+          "batch_s": 120
+        },
+        {
+          "bundle_max": 2
+        }
+      ]
+    },
+    {
+      "scenario": "base",
+      "policies": [
+        "D5"
+      ],
+      "seeds": "1..5",
+      "popts": [
+        {
+          "batch_s": 60
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "note": "D-2 负载：骑手 7000、9000、10000（6000 和 8000 在 d1 里），订单不变",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "D2",
+        "D3",
+        "D4",
+        "D5"
+      ],
+      "seeds": "1..5",
+      "sets": [
+        [
+          "delivery.riders=7000"
+        ],
+        [
+          "delivery.riders=9000"
+        ],
+        [
+          "delivery.riders=10000"
+        ]
+      ]
+    }
+  ]
+}

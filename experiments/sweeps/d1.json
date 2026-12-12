@@ -1,0 +1,7 @@
+{
+  "note": "D-1 外卖主对比（标称 8000 骑手）和 D-2 的高负载一档（6000 骑手），评估种子 1 到 10",
+  "groups": [
+    { "scenario": "base", "policies": ["D0", "D1", "D2", "D3", "D4", "D5"], "seeds": "1..10" },
+    { "scenario": "base", "policies": ["D2", "D3", "D4", "D5"], "seeds": "1..10", "sets": [["delivery.riders=6000"]] }
+  ]
+}

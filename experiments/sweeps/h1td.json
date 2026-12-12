@@ -1,0 +1,21 @@
+{
+  "note": "R6-TD（时序差分价值表）在两个场景上的评估，种子 1 到 3。单种子评估已经明显差于 R5，这里只确认不是个别种子的现象，所以不跑满 10 个",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "R6-TD"
+      ],
+      "seeds": "1..3",
+      "value": "experiments/results/{scenario}-train-R6TD/value.json"
+    },
+    {
+      "scenario": "tight",
+      "policies": [
+        "R6-TD"
+      ],
+      "seeds": "1..3",
+      "value": "experiments/results/{scenario}-train-R6TD/value.json"
+    }
+  ]
+}

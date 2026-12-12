@@ -1,0 +1,24 @@
+{
+  "note": "H8 批量窗口：匹配周期 5、20、30 秒（标称 10 秒在 h1 里）",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "R1",
+        "R3"
+      ],
+      "seeds": "1..5",
+      "popts": [
+        {
+          "interval": 5
+        },
+        {
+          "interval": 20
+        },
+        {
+          "interval": 30
+        }
+      ]
+    }
+  ]
+}

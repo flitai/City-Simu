@@ -1,0 +1,23 @@
+{
+  "note": "D-4 出餐不确定性：出餐时间噪声的变异系数 0.3、0.9（标称 0.6）",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "D2",
+        "D3",
+        "D4",
+        "D5"
+      ],
+      "seeds": "1..5",
+      "sets": [
+        [
+          "demand.patch.delivery.prep_noise_cv=0.3"
+        ],
+        [
+          "demand.patch.delivery.prep_noise_cv=0.9"
+        ]
+      ]
+    }
+  ]
+}

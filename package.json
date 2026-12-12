@@ -8,17 +8,28 @@
     "dev": "concurrently -k -n gateway,sim,web -c blue,green,magenta \"npm:gateway\" \"npm:sim\" \"npm:web\"",
     "gateway": "tsx gateway/src/index.ts",
     "sim": "tsx simulator/src/index.ts",
+    "sim:dispatch": "tsx simulator/src/dispatch.ts",
+    "dev:dispatch": "concurrently -k -n gateway,sim,web -c blue,green,magenta \"npm:gateway\" \"npm:sim:dispatch\" \"npm:web\"",
     "web": "vite web",
     "build": "vite build web",
     "gen:static": "tsx scripts/gen-sample-static.ts",
+    "gen:dispatch-stores": "tsx scripts/gen-dispatch-stores.ts",
     "fetch:roads": "tsx scripts/fetch-osm-roads.ts",
     "extract:roads": "tsx scripts/extract-roads.ts",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "test": "tsx --test tests/*.test.ts",
+    "extract:landuse": "tsx scripts/extract-landuse.ts",
+    "demand:validate": "tsx demand/validate.ts",
+    "exp": "tsx experiments/run.ts",
+    "exp:sweep": "tsx experiments/sweep.ts",
+    "exp:report": "tsx experiments/report.ts"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "h3-js": "^4.5.0",
+    "highs": "^1.16.0",
     "protobufjs": "^8.8.1",
     "ws": "^8.23.2"
   },

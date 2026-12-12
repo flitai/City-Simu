@@ -1,0 +1,21 @@
+{
+  "note": "D-3 雨天：全天骑行速度比从 0.85 降到 0.7，订单量 1.2 倍。场景文件不支持只在某个时段下雨，所以是全天",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "D2",
+        "D3",
+        "D4",
+        "D5"
+      ],
+      "seeds": "1..5",
+      "sets": [
+        [
+          "travel.bike_ratio=0.7",
+          "delivery.demand_scale=1.2"
+        ]
+      ]
+    }
+  ]
+}

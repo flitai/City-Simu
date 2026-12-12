@@ -1,0 +1,28 @@
+{
+  "note": "D-7 需求稳健性：门店单量的集中程度（变异系数 0.8、2.4，标称 1.6），分区随机因子的变异系数 0、0.6（标称 0.3）",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "D2",
+        "D3",
+        "D5"
+      ],
+      "seeds": "1..5",
+      "sets": [
+        [
+          "demand.patch.delivery.popularity_cv=0.8"
+        ],
+        [
+          "demand.patch.delivery.popularity_cv=2.4"
+        ],
+        [
+          "demand.patch.delivery.zone_noise_cv=0"
+        ],
+        [
+          "demand.patch.delivery.zone_noise_cv=0.6"
+        ]
+      ]
+    }
+  ]
+}

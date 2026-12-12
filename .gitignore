@@ -4,3 +4,6 @@ dist/
 *.log
 # 本地底图数据（几十到上百 GB，不进版本库）
 tiles/
+# 实验结果（派生产物）
+experiments/results/
+experiments/cache/

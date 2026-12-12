@@ -1,0 +1,8 @@
+{
+  "name": "dev",
+  "note": "开发用的小场景：标称场景的十分之一（600 辆车、约 1.3 万单），用来快速试跑。不用于报告",
+  "extends": "base",
+  "demand": { "scale": 0.1 },
+  "ridehail": { "fleet": 600, "stations": { "count": 30 } },
+  "delivery": { "riders": 800, "demand_scale": 0.1 }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "tight",
+  "note": "充电偏紧的场景：桩数降到每车 0.04 个、功率 60 千瓦、电池 45 千瓦时。用来考察充电成为约束时各策略的差别。标称场景里充电设施的利用率只有一成左右，电量感知的规则没有发挥余地",
+  "extends": "base",
+  "ridehail": {
+    "vehicle": { "battery_kwh": 45, "vehicle_max_kw": 60 },
+    "stations": { "count": 60, "ports_per_vehicle": 0.04, "kw": 60 }
+  }
+}

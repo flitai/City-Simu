@@ -1,0 +1,59 @@
+{
+  "note": "外卖机制消融：D3、D4、D5 各关掉一个机制，评估种子 1 到 5（完整版在 d1 里）",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "D3"
+      ],
+      "seeds": "1..5",
+      "popts": [
+        {
+          "store_candidates": false
+        },
+        {
+          "lambda_max": 0
+        },
+        {
+          "bundles": false
+        },
+        {
+          "match_rounds": 1
+        },
+        {
+          "resequence": false
+        }
+      ]
+    },
+    {
+      "scenario": "base",
+      "policies": [
+        "D4"
+      ],
+      "seeds": "1..5",
+      "popts": [
+        {
+          "due_buffer_s": 0
+        },
+        {
+          "commit": false
+        }
+      ]
+    },
+    {
+      "scenario": "base",
+      "policies": [
+        "D5"
+      ],
+      "seeds": "1..5",
+      "popts": [
+        {
+          "guide": false
+        },
+        {
+          "zone_price": false
+        }
+      ]
+    }
+  ]
+}

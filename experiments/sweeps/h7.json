@@ -1,0 +1,31 @@
+{
+  "note": "H7 规模与耗时：车队 500、1500、3000 辆，订单量和充电站数同比例缩小（6000 辆在 h1 里）。耗时不是统计量，只跑种子 1；要单独跑才准，这一组并行数取 2",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "R1",
+        "R3",
+        "R5"
+      ],
+      "seeds": "1..1",
+      "sets": [
+        [
+          "ridehail.fleet=500",
+          "demand.scale=0.0833",
+          "ridehail.stations.count=10"
+        ],
+        [
+          "ridehail.fleet=1500",
+          "demand.scale=0.25",
+          "ridehail.stations.count=30"
+        ],
+        [
+          "ridehail.fleet=3000",
+          "demand.scale=0.5",
+          "ridehail.stations.count=60"
+        ]
+      ]
+    }
+  ]
+}

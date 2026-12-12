@@ -1,0 +1,36 @@
+{
+  "note": "网约车机制消融：R5 只管充电、只管调度、提速变体；R6-LP 的价值表不进匹配。评估种子 1 到 3（完整版在 h1 里）",
+  "groups": [
+    {
+      "scenario": "base",
+      "policies": [
+        "R5"
+      ],
+      "seeds": "1..3",
+      "popts": [
+        {
+          "lp_moves": false
+        },
+        {
+          "lp_charges": false
+        },
+        {
+          "mix_mass": 0.9,
+          "lp_horizon": 5400
+        }
+      ]
+    },
+    {
+      "scenario": "base",
+      "policies": [
+        "R6-LP"
+      ],
+      "seeds": "1..3",
+      "popts": [
+        {
+          "value_in_matching": false
+        }
+      ]
+    }
+  ]
+}

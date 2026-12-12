@@ -1,0 +1,465 @@
+{
+ "version": 1,
+ "city_id": "beijing",
+ "note": "需求模型参数。取值依据和哪些是假设见 docs/dispatch/10-demand-design.md",
+ "features": {
+  "work_landuse": {
+   "commercial": 1.0,
+   "retail": 1.0,
+   "industrial": 0.25,
+   "university": 0.5,
+   "college": 0.5,
+   "hospital": 2.0,
+   "school": 0.3
+  },
+  "work_poi_m2": {
+   "bank": 3000,
+   "commercial": 8000,
+   "mall": 15000,
+   "hotel": 4000,
+   "hospital": 5000,
+   "research_institute": 6000
+  },
+  "leisure_poi": {
+   "restaurant": 1,
+   "fast_food": 0.6,
+   "cafe": 0.8,
+   "bar": 1.5,
+   "mall": 8,
+   "hotel": 2,
+   "attraction": 3,
+   "museum": 3,
+   "cinema": 5,
+   "theatre": 4,
+   "supermarket": 1.5,
+   "marketplace": 2,
+   "fitness_centre": 1,
+   "park": 0.5
+  },
+  "leisure_poi_share": 0.4,
+  "leisure_work_share": 0.35
+ },
+ "ridehail": {
+  "orders_per_day": 130000,
+  "purposes": [
+   {
+    "name": "通勤去程",
+    "share": 0.17,
+    "from": "H",
+    "to": "W",
+    "profile": [
+     [
+      8.0,
+      0.9,
+      1
+     ]
+    ]
+   },
+   {
+    "name": "通勤回程",
+    "share": 0.17,
+    "from": "W",
+    "to": "H",
+    "profile": [
+     [
+      18.3,
+      1.2,
+      0.85
+     ],
+     [
+      21.0,
+      1.2,
+      0.15
+     ]
+    ]
+   },
+   {
+    "name": "居家外出",
+    "share": 0.13,
+    "from": "H",
+    "to": "L",
+    "profile": [
+     [
+      11.0,
+      1.8,
+      0.35
+     ],
+     [
+      14.5,
+      2.0,
+      0.25
+     ],
+     [
+      18.8,
+      1.2,
+      0.4
+     ]
+    ]
+   },
+   {
+    "name": "外出回家",
+    "share": 0.16,
+    "from": "L",
+    "to": "H",
+    "profile": [
+     [
+      13.5,
+      1.8,
+      0.2
+     ],
+     [
+      20.5,
+      1.5,
+      0.5
+     ],
+     [
+      22.8,
+      1.3,
+      0.3
+     ]
+    ]
+   },
+   {
+    "name": "工作外出",
+    "share": 0.09,
+    "from": "W",
+    "to": "L",
+    "profile": [
+     [
+      12.0,
+      0.8,
+      0.35
+     ],
+     [
+      15.0,
+      1.8,
+      0.25
+     ],
+     [
+      18.8,
+      1.0,
+      0.4
+     ]
+    ]
+   },
+   {
+    "name": "外出返工",
+    "share": 0.05,
+    "from": "L",
+    "to": "W",
+    "profile": [
+     [
+      13.2,
+      0.7,
+      0.6
+     ],
+     [
+      15.5,
+      1.5,
+      0.4
+     ]
+    ]
+   },
+   {
+    "name": "去枢纽",
+    "share": 0.06,
+    "from": "A",
+    "to": "U",
+    "profile": [
+     [
+      7.0,
+      1.5,
+      0.3
+     ],
+     [
+      12.0,
+      3.0,
+      0.4
+     ],
+     [
+      17.0,
+      2.0,
+      0.3
+     ]
+    ]
+   },
+   {
+    "name": "离枢纽",
+    "share": 0.06,
+    "from": "U",
+    "to": "A",
+    "profile": [
+     [
+      10.0,
+      2.5,
+      0.3
+     ],
+     [
+      15.0,
+      3.0,
+      0.35
+     ],
+     [
+      21.5,
+      1.8,
+      0.35
+     ]
+    ]
+   },
+   {
+    "name": "其他",
+    "share": 0.11,
+    "from": "A",
+    "to": "A",
+    "profile": [
+     [
+      10.0,
+      3.0,
+      0.3
+     ],
+     [
+      15.0,
+      3.0,
+      0.4
+     ],
+     [
+      21.0,
+      2.5,
+      0.25
+     ],
+     [
+      1.5,
+      1.5,
+      0.05
+     ]
+    ]
+   }
+  ],
+  "hubs": [
+   {
+    "name": "北京南站",
+    "lon": 116.372753,
+    "lat": 39.863555,
+    "weight": 0.24,
+    "note": "坐标取自瓦片兴趣点"
+   },
+   {
+    "name": "北京西站",
+    "lon": 116.315104,
+    "lat": 39.89354,
+    "weight": 0.24,
+    "note": "坐标取自瓦片兴趣点"
+   },
+   {
+    "name": "北京站",
+    "lon": 116.420955,
+    "lat": 39.903599,
+    "weight": 0.14,
+    "note": "坐标取自瓦片兴趣点"
+   },
+   {
+    "name": "首都机场 3 号航站楼",
+    "lon": 116.609772,
+    "lat": 40.051534,
+    "weight": 0.14,
+    "note": "坐标取自瓦片兴趣点"
+   },
+   {
+    "name": "首都机场 2 号航站楼",
+    "lon": 116.58715,
+    "lat": 40.078012,
+    "weight": 0.1,
+    "note": "坐标取自瓦片兴趣点"
+   },
+   {
+    "name": "北京朝阳站",
+    "lon": 116.499359,
+    "lat": 39.94392,
+    "weight": 0.09,
+    "note": "坐标取自瓦片里的交通枢纽兴趣点"
+   },
+   {
+    "name": "清河站",
+    "lon": 116.308683,
+    "lat": 40.039778,
+    "weight": 0.05,
+    "note": "坐标取自瓦片兴趣点"
+   }
+  ],
+  "deterrence": {
+   "d0_m": 4500,
+   "d_min_m": 1500,
+   "planar": true
+  },
+  "tidal": 1,
+  "day_level_cv": 0.08,
+  "zone_noise_cv": 0.35,
+  "zone_noise_rho": 0.7,
+  "patience_mean_s": 300,
+  "patience_cv": 0.6
+ },
+ "delivery": {
+  "orders_per_day": 160000,
+  "categories": {
+   "meal": {
+    "kinds": [
+     "restaurant",
+     "food_court"
+    ],
+    "rate": 1.0,
+    "profile": [
+     [
+      12.0,
+      0.75,
+      0.46
+     ],
+     [
+      18.6,
+      1.0,
+      0.38
+     ],
+     [
+      21.5,
+      1.4,
+      0.16
+     ]
+    ],
+    "prep_mean_s": 720,
+    "prep_store_cv": 0.35
+   },
+   "fast": {
+    "kinds": [
+     "fast_food"
+    ],
+    "rate": 1.4,
+    "profile": [
+     [
+      8.0,
+      1.0,
+      0.12
+     ],
+     [
+      12.0,
+      0.8,
+      0.42
+     ],
+     [
+      18.5,
+      1.1,
+      0.32
+     ],
+     [
+      22.0,
+      1.5,
+      0.14
+     ]
+    ],
+    "prep_mean_s": 420,
+    "prep_store_cv": 0.3
+   },
+   "drink": {
+    "kinds": [
+     "cafe",
+     "bakery"
+    ],
+    "rate": 0.8,
+    "profile": [
+     [
+      9.5,
+      1.2,
+      0.3
+     ],
+     [
+      14.8,
+      1.6,
+      0.5
+     ],
+     [
+      19.5,
+      1.5,
+      0.2
+     ]
+    ],
+    "prep_mean_s": 360,
+    "prep_store_cv": 0.3
+   },
+   "retail": {
+    "kinds": [
+     "convenience",
+     "supermarket",
+     "marketplace",
+     "pharmacy"
+    ],
+    "rate": 0.7,
+    "profile": [
+     [
+      11.0,
+      2.5,
+      0.3
+     ],
+     [
+      16.0,
+      3.0,
+      0.35
+     ],
+     [
+      21.0,
+      1.8,
+      0.35
+     ]
+    ],
+    "prep_mean_s": 300,
+    "prep_store_cv": 0.3
+   }
+  },
+  "synthetic_stores": 6000,
+  "synthetic_mix": {
+   "meal": 0.5,
+   "fast": 0.2,
+   "drink": 0.12,
+   "retail": 0.18
+  },
+  "synthetic_work_share": 0.35,
+  "popularity_cv": 1.6,
+  "distance": {
+   "d0_m": 1300,
+   "d_min_m": 200,
+   "d_max_m": 5000
+  },
+  "work_share_by_hour": [
+   0.05,
+   0.05,
+   0.05,
+   0.05,
+   0.05,
+   0.05,
+   0.1,
+   0.3,
+   0.3,
+   0.45,
+   0.6,
+   0.6,
+   0.6,
+   0.6,
+   0.5,
+   0.5,
+   0.5,
+   0.3,
+   0.3,
+   0.1,
+   0.1,
+   0.1,
+   0.1,
+   0.05
+  ],
+  "prep_noise_cv": 0.6,
+  "promise": {
+   "min_s": 1800,
+   "base_s": 1080,
+   "per_km_s": 240
+  },
+  "day_level_cv": 0.08,
+  "zone_noise_cv": 0.3,
+  "zone_noise_rho": 0.7
+ }
+}

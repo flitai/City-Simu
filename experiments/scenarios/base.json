@@ -1,0 +1,137 @@
+{
+ "name": "base",
+ "note": "标称场景：北京，一个工作日。各参数的出处和待核实项见 docs/dispatch/10-demand-design.md 的参数表",
+ "city": "beijing",
+ "horizon": {
+  "start_s": 0,
+  "end_s": 86400,
+  "drain_s": 3600
+ },
+ "travel": {
+  "car_ratio_by_hour": [
+   0.8,
+   0.8,
+   0.8,
+   0.8,
+   0.8,
+   0.8,
+   0.7,
+   0.53,
+   0.53,
+   0.56,
+   0.6,
+   0.6,
+   0.6,
+   0.6,
+   0.6,
+   0.6,
+   0.55,
+   0.47,
+   0.47,
+   0.52,
+   0.6,
+   0.68,
+   0.75,
+   0.8
+  ],
+  "bike_ratio": 0.85,
+  "noise_cv": 0.12
+ },
+ "demand": {
+  "scale": 1
+ },
+ "ridehail": {
+  "fleet": 6000,
+  "vehicle": {
+   "battery_kwh": 60,
+   "kwh_per_km": 0.2,
+   "aux_kw": 0,
+   "vehicle_max_kw": 120,
+   "taper_start": 0.8,
+   "taper_end_ratio": 0.2,
+   "board_s": 45,
+   "alight_s": 20,
+   "fare": {
+    "base": 0,
+    "per_km": 1.6,
+    "per_min": 0.5,
+    "min": 13
+   },
+   "cost_per_km": 0.3,
+   "price_by_hour": [
+    0.28,
+    0.28,
+    0.28,
+    0.28,
+    0.28,
+    0.28,
+    0.28,
+    0.7,
+    0.7,
+    0.7,
+    1.12,
+    1.12,
+    1.12,
+    0.7,
+    0.7,
+    0.7,
+    0.7,
+    1.12,
+    1.12,
+    1.12,
+    1.12,
+    1.12,
+    0.7,
+    0.28
+   ],
+   "init_soc": [
+    0.4,
+    0.95
+   ]
+  },
+  "stations": {
+   "layout": "distributed",
+   "count": 120,
+   "ports_per_vehicle": 0.1,
+   "kw": 120,
+   "layout_seed": 1
+  },
+  "init_positions": "demand"
+ },
+ "delivery": {
+  "riders": 8000,
+  "online_share_by_hour": [
+   0.08,
+   0.08,
+   0.08,
+   0.08,
+   0.08,
+   0.08,
+   0.15,
+   0.3,
+   0.35,
+   0.4,
+   0.8,
+   1,
+   1,
+   0.8,
+   0.5,
+   0.45,
+   0.6,
+   0.9,
+   1,
+   0.9,
+   0.7,
+   0.55,
+   0.4,
+   0.25
+  ],
+  "rider": {
+   "capacity": 6,
+   "pickup_s": 120,
+   "dropoff_s": 180
+  },
+  "demand_scale": 1,
+  "store_seed": 1
+ }
+}
