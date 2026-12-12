@@ -42,3 +42,9 @@
 ```
 
 修改后刷新浏览器即可生效，不需要重启网关。
+
+## 派单演示用的门店 `stores-dispatch.json`
+
+可选。城市配置的 `static.stores_dispatch` 指向它，格式与 `stores.json` 相同，多两个字段：`group`（需求模型里的品类：meal、fast、drink、retail）和 `source`（`osm` 来自本地瓦片里的兴趣点，`synthetic` 是按用地补采样的，不是真实门店）。
+
+由 `npm run gen:dispatch-stores -- [场景名]` 从外卖需求模型生成，与实验里骑手取餐的门店是同一批。瓦片里的兴趣点多数没有名字，名字用"类别 + 编号"代替。改了需求参数（`demand.json` 的 `delivery` 部分）或场景的门店种子之后要重新生成。前端在派单演示时通过 `/api/cities/<id>/stores?set=dispatch` 取它。

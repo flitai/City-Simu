@@ -19,6 +19,10 @@ const STATES: Record<number, { label: string; color: RGB; type: number }> = {
   20: { label: '前往取货', color: [142, 36, 170], type: RIDER },
   21: { label: '到店等待', color: [255, 179, 0], type: RIDER },
   22: { label: '配送中', color: [216, 27, 96], type: RIDER },
+  // 派单演示才会出现的三个状态。对应的图例行在第一次收到这种状态时才建，没有派单数据时界面与原来一样
+  14: { label: '接驾', color: [0, 172, 193], type: EV },
+  15: { label: '载客', color: [57, 73, 171], type: EV },
+  16: { label: '调度空驶', color: [161, 136, 127], type: 0 },
 };
 const EV_STATES = [2, 10, 11, 12, 13], RIDER_STATES = [2, 20, 21, 22];
 const TYPE_NAME: Record<number, string> = { [EV]: '电动车', [RIDER]: '骑手' };
@@ -35,6 +39,15 @@ function stationStatus(d: Station): number {
   if (d.live.queue > 0 || d.live.available === 0) return 2;
   return d.live.available / d.ports > 0.5 ? 0 : 1;
 }
+// 未完成订单：业务线（1 网约车，2 外卖）× 状态（1 待指派，2 已指派）。画成空心圆环，与实体的实心点区分
+const ORDER_KINDS: { service: number; status: number; label: string; color: RGB }[] = [
+  { service: 1, status: 1, label: '网约车 · 等待派单', color: [213, 0, 0] },
+  { service: 1, status: 2, label: '网约车 · 已派车，等上车', color: [239, 154, 154] },
+  { service: 2, status: 1, label: '外卖 · 等待指派', color: [255, 111, 0] },
+  { service: 2, status: 2, label: '外卖 · 已指派，等取餐', color: [255, 204, 128] },
+];
+const orderKind = (o: Order) => (o.service - 1) * 2 + (o.status - 1);
+const SERVICE_NAME: Record<string, string> = { ridehail: '网约车', delivery: '外卖' };
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 const rgb = (c: RGB) => `rgb(${c.join(',')})`;
@@ -47,6 +60,7 @@ interface Ent {
 }
 interface Station { id: string; name: string; lon: number; lat: number; ports: number; max_power_kw: number; operator?: string; live?: { available: number; queue: number; powerKw: number } }
 interface Store { id: string; name: string; lon: number; lat: number; category: string; zone_id?: string }
+interface Order { oid: number; service: number; status: number; lon: number; lat: number; dlon: number; dlat: number; createdS: number; id: string }
 
 // ---------------- 状态 ----------------
 const params = new URLSearchParams(location.search);
@@ -59,6 +73,12 @@ const hiddenStates = { [EV]: new Set<number>(), [RIDER]: new Set<number>() } as 
 const layerOn = { ev: true, rider: true, stations: true, stores: true, trails: false, hex: false };
 let dataVersion = 0;
 let lastStats: any = null;
+// 派单演示的数据：未完成订单和指标。没有收到过就不显示相应的图层和面板
+const orders = new Map<number, Order>();
+let ordersVersion = 0;
+const hiddenOrderKinds = new Set<number>();
+/** 各业务线最近一次指标快照里的业务时钟（秒）和倍速 */
+const simClock: Record<string, { t: number; speed: number }> = {};
 
 // ---------------- 地图 ----------------
 // 网关可能比前端晚启动，取不到配置时每 2 秒重试
@@ -134,6 +154,14 @@ function onJson(m: any) {
     stations = [...stations];
   } else if (m.t === 'stats') {
     lastStats = m;
+  } else if (m.t === 'orders') {
+    if (m.full) orders.clear();
+    for (const [oid, service, status, lon, lat, dlon, dlat, createdS, id] of m.upsert) orders.set(oid, { oid, service, status, lon, lat, dlon, dlat, createdS, id });
+    for (const oid of m.remove) orders.delete(oid);
+    ordersVersion++;
+    ensureOrderPanel();
+  } else if (m.t === 'kpi') {
+    onKpi(m);
   }
 }
 
@@ -175,6 +203,7 @@ let evVis: Ent[] = [], rdVis: Ent[] = [];
 let hexData: Ent[] = [];
 let hexVersion = 0;
 let frame = 0;
+let orderVis: Order[] = [], orderVisVersion = -1;
 
 function render() {
   const now = performance.now();
@@ -216,6 +245,20 @@ function render() {
     radiusUnits: 'meters', getRadius: 32, radiusMinPixels: 2.2, radiusMaxPixels: 8, pickable: true,
     updateTriggers: { getPosition: frame, getFillColor: dataVersion },
   }));
+  if (orders.size || orderVis.length) {
+    // 订单只在变化时重新筛选
+    if (orderVisVersion !== ordersVersion) {
+      orderVis = [];
+      for (const o of orders.values()) if (!hiddenOrderKinds.has(orderKind(o))) orderVis.push(o);
+      orderVisVersion = ordersVersion;
+    }
+    layers.push(new ScatterplotLayer<Order>({
+      id: 'orders', data: orderVis, getPosition: (d) => [d.lon, d.lat],
+      filled: false, stroked: true, getLineColor: (d) => ORDER_KINDS[orderKind(d)]?.color ?? [80, 80, 80],
+      lineWidthUnits: 'pixels', getLineWidth: 1.5,
+      radiusUnits: 'meters', getRadius: 45, radiusMinPixels: 2.5, radiusMaxPixels: 7, pickable: true,
+    }));
+  }
   if (layerOn.stations) layers.push(new ScatterplotLayer<Station>({
     id: 'stations', data: stations, getPosition: (d) => [d.lon, d.lat],
     getFillColor: (d) => STATION_STATUS[stationStatus(d)].color,
@@ -257,6 +300,13 @@ function tooltipHtml(info: PickingInfo): string | null {
     const s = o as Station;
     const live = s.live ? `空闲桩：${s.live.available} / ${s.ports}<br/>排队：${s.live.queue}<br/>当前功率：${s.live.powerKw} kW` : `桩数：${s.ports}（暂无实时状态）`;
     return `<b>${esc(s.name)}</b><br/>${live}<br/>单桩最大功率：${s.max_power_kw} kW<br/>${dim(s.operator ?? '')}`;
+  }
+  if (lid === 'orders') {
+    const q = o as Order;
+    const k = ORDER_KINDS[orderKind(q)];
+    const clock = simClock[q.service === 1 ? 'ridehail' : 'delivery'];
+    const waited = clock ? `<br/>已等待：${Math.max(0, Math.round((clock.t - q.createdS) / 60))} 分钟` : '';
+    return `<b>订单 ${esc(q.id)}</b><br/>${esc(k?.label ?? '')}<br/>下单时刻：${clockText(q.createdS)}${waited}`;
   }
   if (lid === 'stores') { const s = o as Store; return `<b>${esc(s.name)}</b><br/>类别：${esc(s.category)}<br/>商圈：${esc(s.zone_id ?? '-')}`; }
   if (lid === 'hex') return `该区域约 ${o.count ?? o.points?.length ?? 0} 个实体`;
@@ -306,6 +356,54 @@ for (const [type, states, boxId] of [[EV, EV_STATES, 'evStates'], [RIDER, RIDER_
 }
 const stationCount = STATION_STATUS.map((st) => addRow($('stationStates'), st.label, { color: st.color }));
 
+// ---------------- 派单演示：订单图例和指标面板 ----------------
+// 两个面板都是第一次收到数据时才建，每一行只建一次，之后只改数字
+const clockText = (t: number) => { const m = Math.floor(t / 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+let orderCount: HTMLElement[] | null = null;
+function ensureOrderPanel() {
+  if (orderCount) return;
+  $('orderGrp').hidden = false;
+  orderCount = ORDER_KINDS.map((k, i) => addRow($('orderKinds'), k.label, {
+    color: k.color,
+    onChange: (on) => { if (on) hiddenOrderKinds.delete(i); else hiddenOrderKinds.add(i); ordersVersion++; },
+  }));
+}
+const kpiRows = new Map<string, { head: HTMLElement; cells: Map<string, HTMLElement> }>();
+let dispatchStoresLoaded = false;
+function onKpi(m: { service: string; policy: string; simTime: number; speed: number; items: [string, number, string, string, number][] }) {
+  simClock[m.service] = { t: m.simTime, speed: m.speed };
+  let box = kpiRows.get(m.service);
+  if (!box) {
+    $('kpiGrp').hidden = false;
+    const head = document.createElement('div');
+    head.className = 'kpi-head';
+    $('kpi').append(head);
+    box = { head, cells: new Map() };
+    kpiRows.set(m.service, box);
+  }
+  box.head.textContent = `${SERVICE_NAME[m.service] ?? m.service} · 策略 ${m.policy}`;
+  for (const [key, value, label, unit, digits] of m.items) {
+    let cell = box.cells.get(key);
+    if (!cell) {
+      // 新指标的行插在本业务线已有的行之后（下一个业务线的标题之前）
+      cell = addRow($('kpi'), label || key);
+      const row = cell.parentElement!;
+      const next = [...box.cells.values()].pop()?.parentElement?.nextSibling ?? box.head.nextSibling;
+      if (next !== row) $('kpi').insertBefore(row, next);
+      box.cells.set(key, cell);
+    }
+    cell.textContent = `${value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${unit}`.trim();
+  }
+  $('kpiClock').textContent = `仿真时间 ${clockText(m.simTime)} · ${m.speed} 倍速`;
+  // 外卖演示用的是需求模型的门店，不是示例门店：第一次收到外卖指标时把门店图层换成那一批
+  if (m.service === 'delivery' && !dispatchStoresLoaded) {
+    dispatchStoresLoaded = true;
+    fetch(`/api/cities/${cityId}/stores?set=dispatch`).then((r) => (r.ok ? r.json() : null)).then((list: Store[] | null) => {
+      if (list && list.length) { stores = list; layerCount.stores.textContent = fmt(stores.length); }
+    }).catch(() => { dispatchStoresLoaded = false; });
+  }
+}
+
 const sourcesEl = $('sources'), onlineEl = $('online');
 function updatePanel() {
   const c = { [EV]: new Map<number, number>(), [RIDER]: new Map<number, number>() } as Record<number, Map<number, number>>;
@@ -316,7 +414,22 @@ function updatePanel() {
   }
   layerCount.ev.textContent = fmt(tot[EV]);
   layerCount.rider.textContent = fmt(tot[RIDER]);
+  // 图例里还没有的状态（派单演示的接驾、载客、调度空驶）第一次出现时补一行
+  for (const [type, boxId] of [[EV, 'evStates'], [RIDER, 'riderStates']] as [number, string][]) {
+    for (const s of c[type].keys()) {
+      if (stateCount[type].has(s) || !STATES[s]) continue;
+      stateCount[type].set(s, addRow($(boxId), STATES[s].label, {
+        color: STATES[s].color,
+        onChange: (on) => { if (on) hiddenStates[type].delete(s); else hiddenStates[type].add(s); },
+      }));
+    }
+  }
   for (const type of [EV, RIDER]) for (const [s, el] of stateCount[type]) el.textContent = fmt(c[type].get(s) ?? 0);
+  if (orderCount) {
+    const n = ORDER_KINDS.map(() => 0);
+    for (const o of orders.values()) n[orderKind(o)]++;
+    orderCount.forEach((el, i) => { el.textContent = fmt(n[i]); });
+  }
   const st = [0, 0, 0, 0];
   for (const d of stations) st[stationStatus(d)]++;
   stationCount.forEach((el, i) => { el.textContent = fmt(st[i]); });

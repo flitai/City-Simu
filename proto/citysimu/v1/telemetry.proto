@@ -28,6 +28,8 @@ message Envelope {
     PositionBatch positions = 10;     // 车辆、骑手位置（高频）
     StationStatusBatch stations = 11; // 充电站状态（低频）
     Heartbeat heartbeat = 12;         // 心跳，无数据时也定期发送
+    OrderBatch orders = 13;           // 未完成订单（派单演示用，低频，周期性重发）
+    KpiSnapshot kpi = 14;             // 运营指标快照（派单演示用，约每秒一次）
   }
 }
 
@@ -81,6 +83,9 @@ enum EntityState {
   SEEKING_CHARGER = 11; // 寻找充电桩
   QUEUING = 12;         // 排队等桩
   CHARGING = 13;
+  TO_PASSENGER = 14;    // 接驾：已接单，前往乘客上车点
+  WITH_PASSENGER = 15;  // 载客
+  REPOSITIONING = 16;   // 调度空驶：没有订单，按平台指令去别处待命（车辆和骑手共用）
   // 骑手
   TO_PICKUP = 20;  // 前往取餐/取货
   AT_PICKUP = 21;  // 在店等待
@@ -126,4 +131,67 @@ message StationStatus {
 message Heartbeat {
   // 数据源当前在线实体数，便于核对丢包。
   uint32 online_entities = 1;
+}
+
+// ---------- 未完成订单（派单演示） ----------
+// 订单走 UDP 会丢包，所以发送端要周期性地把仍未完成的订单整体重发一遍；
+// 网关对超过一定时间没有刷新的订单按已结束处理。
+
+message OrderBatch {
+  repeated Order items = 1;
+}
+
+enum OrderService {
+  ORDER_SERVICE_UNSPECIFIED = 0;
+  RIDE_HAILING = 1;  // 网约车
+  FOOD_DELIVERY = 2; // 外卖
+}
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_WAITING = 1;  // 还没有指派车辆或骑手
+  ORDER_ASSIGNED = 2; // 已指派，乘客还没上车 / 餐还没取走
+  ORDER_CLOSED = 3;   // 已上车、已取餐或已取消：从未完成订单里移除
+}
+
+message Order {
+  // 订单在数据源内的唯一 ID。
+  string order_id = 1;
+  OrderService service = 2;
+  OrderStatus status = 3;
+  // 本条记录的时刻，Unix 毫秒（UTC）。网关按它去重。
+  int64 ts_ms = 4;
+  // 上车点或门店的经纬度，单位 1e-7 度。
+  sfixed32 lon_e7 = 5;
+  sfixed32 lat_e7 = 6;
+  // 下车点或顾客的经纬度，单位 1e-7 度。
+  sfixed32 dest_lon_e7 = 7;
+  sfixed32 dest_lat_e7 = 8;
+  // 下单时刻，数据源自己的业务时钟，从当日 0 点起算的秒数。
+  uint32 created_s = 9;
+}
+
+// ---------- 运营指标（派单演示） ----------
+
+message KpiSnapshot {
+  // 业务线："ridehail" 或 "delivery"。
+  string service = 1;
+  int64 ts_ms = 2;
+  // 数据源的业务时钟，从当日 0 点起算的秒数。
+  double sim_time_s = 3;
+  // 业务时钟相对真实时间的倍速。
+  double speed = 4;
+  // 当前的派单策略名。
+  string policy = 5;
+  repeated KpiItem items = 6;
+}
+
+message KpiItem {
+  // 指标的键，同一数据源内稳定不变。
+  string key = 1;
+  double value = 2;
+  // 显示名、单位和小数位数，由数据源给出，前端照此显示。
+  string label = 3;
+  string unit = 4;
+  uint32 digits = 5;
 }

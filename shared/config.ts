@@ -14,7 +14,8 @@ export interface CityConfig {
   pitch?: number;
   bounds: [number, number, number, number];
   basemap: { style: string; fallback_background?: string };
-  static: { stations?: string; stores?: string };
+  /** stores_dispatch：派单演示用的门店文件（外卖需求模型的门店，由 npm run gen:dispatch-stores 生成），可选 */
+  static: { stations?: string; stores?: string; stores_dispatch?: string };
   simulator?: {
     road_network?: string;
     grid?: { half_width_km: number; half_height_km: number; spacing_m: number; rings_km: [number, number][] };
@@ -45,4 +46,10 @@ export function loadStations(city: CityConfig): StationDef[] {
 }
 export function loadStores(city: CityConfig): StoreDef[] {
   return city.static.stores ? readCityFile<{ stores: StoreDef[] }>(city.static.stores).stores : [];
+}
+/** 派单演示用的门店。没有配置或文件不存在时返回 null */
+export function loadDispatchStores(city: CityConfig): StoreDef[] | null {
+  const rel = city.static.stores_dispatch;
+  if (!rel || !fs.existsSync(path.join(CITIES_DIR, rel))) return null;
+  return readCityFile<{ stores: StoreDef[] }>(rel).stores;
 }

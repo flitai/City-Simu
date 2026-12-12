@@ -14,17 +14,31 @@ export const EntityType = { UNSPECIFIED: 0, ELECTRIC_VEHICLE: 1, DELIVERY_RIDER:
 export const EntityState = {
   UNSPECIFIED: 0, OFFLINE: 1, IDLE: 2,
   DRIVING: 10, SEEKING_CHARGER: 11, QUEUING: 12, CHARGING: 13,
+  TO_PASSENGER: 14, WITH_PASSENGER: 15, REPOSITIONING: 16,
   TO_PICKUP: 20, AT_PICKUP: 21, DELIVERING: 22,
 } as const;
+
+export const OrderService = { UNSPECIFIED: 0, RIDE_HAILING: 1, FOOD_DELIVERY: 2 } as const;
+export const OrderStatus = { UNSPECIFIED: 0, WAITING: 1, ASSIGNED: 2, CLOSED: 3 } as const;
 
 /** 解码后的对象（camelCase 字段，int64 转为 number） */
 export interface EnvelopeObj {
   schemaVersion: number; sourceId: string; seq: number; sentAtMs: number;
   cityId: string; coordSystem: number;
-  payload?: 'positions' | 'stations' | 'heartbeat';
+  payload?: 'positions' | 'stations' | 'heartbeat' | 'orders' | 'kpi';
   positions?: { items: PositionObj[] };
   stations?: { items: StationStatusObj[] };
   heartbeat?: { onlineEntities: number };
+  orders?: { items: OrderObj[] };
+  kpi?: KpiObj;
+}
+export interface OrderObj {
+  orderId: string; service: number; status: number; tsMs: number;
+  lonE7: number; latE7: number; destLonE7: number; destLatE7: number; createdS: number;
+}
+export interface KpiObj {
+  service: string; tsMs: number; simTimeS: number; speed: number; policy: string;
+  items: { key: string; value: number; label: string; unit: string; digits: number }[];
 }
 export interface PositionObj {
   entityId: string; entityType: number; tsMs: number; lonE7: number; latE7: number;

@@ -31,7 +31,17 @@ EV_COUNT=10000 RIDER_COUNT=10000 npm run sim     # 调整规模
 LOSS=0.05 REORDER=0.02 npm run sim               # 模拟 5% 丢包、2% 乱序
 ```
 
-网关：`UDP_PORT`（默认 9000）、`HTTP_PORT`（默认 8080）、`PUSH_MS`（推送间隔，默认 500 毫秒）、`OFFLINE_MS`（多久没数据算离线，默认 30000 毫秒）、`TILES_DIR`（本地底图目录，默认 `tiles/`）。
+网关：`UDP_PORT`（默认 9000）、`HTTP_PORT`（默认 8080）、`PUSH_MS`（推送间隔，默认 500 毫秒）、`OFFLINE_MS`（多久没数据算离线，默认 30000 毫秒）、`ORDER_TTL_MS`（未完成订单多久没刷新算已结束，默认 30000 毫秒）、`TILES_DIR`（本地底图目录，默认 `tiles/`）。
+
+## 派单演示
+
+```bash
+npm run dev:dispatch                                  # 网关 + 派单模拟器 + 前端
+RIDE_POLICY=R4-H1 DELIVERY_POLICY=D2 npm run sim:dispatch   # 换策略；写 none 关掉一条业务线
+START_HOUR=17 SPEED=20 npm run sim:dispatch           # 从 17:00 开始，20 倍速
+```
+
+车辆和骑手由派单算法实验的仿真内核和策略驱动（见 `docs/dispatch/`），页面上多出派单指标面板、未完成订单图层和接驾、载客、调度空驶三种状态。启动后先用约 20 秒把开始时刻之前的时段算完。全部环境变量见 `simulator/src/dispatch.ts` 的文件头。
 
 ## 接入真实数据
 

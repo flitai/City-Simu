@@ -11,7 +11,8 @@
   },
   "static": {
     "stations": "beijing/stations.json",
-    "stores": "beijing/stores.json"
+    "stores": "beijing/stores.json",
+    "stores_dispatch": "beijing/stores-dispatch.json"
   },
   "simulator": {
     "road_network": "beijing/roads.json",

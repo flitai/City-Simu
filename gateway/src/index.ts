@@ -1,19 +1,21 @@
 // 数据接入网关：UDP(Protobuf) -> 校验/去重/坐标转换 -> 内存状态 -> WebSocket 推送前端
 // 环境变量：UDP_PORT(默认 9000)  HTTP_PORT(默认 8080)  PUSH_MS(默认 500)  OFFLINE_MS(默认 30000)
+//           ORDER_TTL_MS(未完成订单多久没刷新就按已结束处理，默认 30000)
 //           TILES_DIR(本地底图目录，默认 <项目>/tiles)
 import dgram from 'node:dgram';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
-import { decodeEnvelope, SCHEMA_VERSION, CoordSystem, EntityState, type EnvelopeObj, type PositionObj } from '../../shared/proto.ts';
+import { decodeEnvelope, SCHEMA_VERSION, CoordSystem, EntityState, OrderStatus, type EnvelopeObj, type PositionObj, type OrderObj, type KpiObj } from '../../shared/proto.ts';
 import { gcj02ToWgs84, bd09ToWgs84 } from '../../shared/geo.ts';
-import { listCities, loadCity, loadStations, loadStores, CONFIG_DIR } from '../../shared/config.ts';
+import { listCities, loadCity, loadStations, loadStores, loadDispatchStores, CONFIG_DIR } from '../../shared/config.ts';
 
 const UDP_PORT = Number(process.env.UDP_PORT ?? 9000);
 const HTTP_PORT = Number(process.env.HTTP_PORT ?? 8080);
 const PUSH_MS = Number(process.env.PUSH_MS ?? 500);
 const OFFLINE_MS = Number(process.env.OFFLINE_MS ?? 30000);
+const ORDER_TTL_MS = Number(process.env.ORDER_TTL_MS ?? 30000);
 const TILES_DIR = path.resolve(process.env.TILES_DIR ?? path.join(CONFIG_DIR, '../tiles'));
 
 // ---------------- 状态 ----------------
@@ -23,6 +25,11 @@ interface Entity {
   soc: number; rangeKm: number; stationId: string; orders: number; zoneId: string; vehicleKind: number;
 }
 interface StationLive { stationId: string; ts: number; total: number; available: number; queue: number; powerKw: number }
+/** 未完成订单。oid 是网关分配的整数编号，推给前端时只带它 */
+interface OrderLive {
+  oid: number; key: string; id: string; source: string; service: number; status: number;
+  lon: number; lat: number; dlon: number; dlat: number; createdS: number; ts: number; lastSeen: number;
+}
 
 class CityState {
   entities = new Map<string, Entity>();
@@ -32,6 +39,13 @@ class CityState {
   newDict: Entity[] = [];
   stations = new Map<string, StationLive>();
   stationsDirty = false;
+  orders = new Map<string, OrderLive>();
+  ordersDirty = new Set<OrderLive>();
+  ordersRemoved: number[] = [];
+  nextOid = 0;
+  /** 各业务线最近一次的指标快照，以及是否有还没推给前端的 */
+  kpi = new Map<string, KpiObj>();
+  kpiDirty = new Set<string>();
   clients = new Set<WebSocket>();
   constructor(readonly cityId: string) {}
 }
@@ -44,7 +58,7 @@ interface SourceStats {
   pps: number; posPerSec: number; _p: number; _pos: number;
 }
 const sources = new Map<string, SourceStats>();
-let badPackets = 0, rejectedVersion = 0, staleRecords = 0;
+let badPackets = 0, rejectedVersion = 0, staleRecords = 0, expiredOrders = 0;
 
 function toWgs(coord: number, lon: number, lat: number): [number, number] {
   if (coord === CoordSystem.GCJ02) return gcj02ToWgs84(lon, lat);
@@ -77,6 +91,28 @@ function applyPosition(city: CityState, source: string, coord: number, p: Positi
   city.dirty.add(e.idx);
 }
 
+// 订单：未完成的存下来，已结束的删掉。同一订单按 ts_ms 去重；已删掉的订单迟到的旧记录会被当成新订单存一次，
+// 之后因为没有刷新而过期（发送端每次重发都带新的 ts_ms，所以正常情况下不会出现）
+function applyOrder(city: CityState, source: string, coord: number, o: OrderObj, now: number) {
+  const key = `${source}:${o.orderId}`;
+  let e = city.orders.get(key);
+  if (e && o.tsMs <= e.ts) { staleRecords++; return; }
+  if (o.status === OrderStatus.CLOSED) {
+    if (e) { city.orders.delete(key); city.ordersDirty.delete(e); city.ordersRemoved.push(e.oid); }
+    return;
+  }
+  const [lon, lat] = toWgs(coord, o.lonE7 / 1e7, o.latE7 / 1e7);
+  const [dlon, dlat] = toWgs(coord, o.destLonE7 / 1e7, o.destLatE7 / 1e7);
+  if (!e) {
+    e = { oid: city.nextOid++, key, id: o.orderId, source, service: o.service, status: 0, lon, lat, dlon, dlat, createdS: o.createdS, ts: 0, lastSeen: 0 };
+    city.orders.set(key, e);
+  }
+  // 只有新订单和状态变化才推给前端；周期性的重发只刷新 lastSeen
+  if (e.status !== o.status || e.lon !== lon || e.lat !== lat) city.ordersDirty.add(e);
+  e.service = o.service; e.status = o.status; e.lon = lon; e.lat = lat; e.dlon = dlon; e.dlat = dlat; e.createdS = o.createdS;
+  e.ts = o.tsMs; e.lastSeen = now;
+}
+
 function handlePacket(buf: Buffer) {
   let env: EnvelopeObj;
   try { env = decodeEnvelope(buf); } catch { badPackets++; return; }
@@ -105,6 +141,11 @@ function handlePacket(buf: Buffer) {
     }
   } else if (env.heartbeat) {
     s.heartbeatOnline = env.heartbeat.onlineEntities;
+  } else if (env.orders) {
+    for (const o of env.orders.items) applyOrder(city, env.sourceId, env.coordSystem, o, now);
+  } else if (env.kpi) {
+    const old = city.kpi.get(env.kpi.service);
+    if (!old || env.kpi.tsMs > old.tsMs) { city.kpi.set(env.kpi.service, env.kpi); city.kpiDirty.add(env.kpi.service); }
   }
 }
 
@@ -147,6 +188,13 @@ function positionsFrame(city: CityState, idxs: Iterable<number>, removed: Iterab
   return buf;
 }
 const dictMsg = (ents: Entity[]) => JSON.stringify({ t: 'dict', items: ents.map((e) => [e.idx, e.id, e.source, e.type]) });
+// 订单和指标的 JSON 消息，格式见 docs/ws-protocol.md
+const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
+const ordersMsg = (upsert: Iterable<OrderLive>, remove: number[], full = false) => JSON.stringify({
+  t: 'orders', full, remove,
+  upsert: [...upsert].map((o) => [o.oid, o.service, o.status, r6(o.lon), r6(o.lat), r6(o.dlon), r6(o.dlat), o.createdS, o.id]),
+});
+const kpiMsg = (k: KpiObj) => JSON.stringify({ t: 'kpi', service: k.service, policy: k.policy, simTime: k.simTimeS, speed: k.speed, ts: k.tsMs, items: k.items.map((i) => [i.key, i.value, i.label, i.unit, i.digits]) });
 const stationsMsg = (city: CityState) => JSON.stringify({ t: 'stations', items: [...city.stations.values()].map((s) => [s.stationId, s.total, s.available, s.queue, s.powerKw]) });
 
 function send(ws: WebSocket, data: string | Buffer) { if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 16 << 20) ws.send(data); }
@@ -162,6 +210,16 @@ setInterval(() => {
       if (city.dirty.size || city.removed.size) { const f = positionsFrame(city, city.dirty, city.removed); city.clients.forEach((c) => send(c, f)); }
     }
     city.newDict = []; city.dirty.clear(); city.removed.clear();
+    // 订单：过期的按已结束处理；有变化才推
+    for (const o of city.orders.values()) {
+      if (now - o.lastSeen > ORDER_TTL_MS) { city.orders.delete(o.key); city.ordersDirty.delete(o); city.ordersRemoved.push(o.oid); expiredOrders++; }
+    }
+    if (city.ordersDirty.size || city.ordersRemoved.length) {
+      if (city.clients.size) { const m = ordersMsg(city.ordersDirty, city.ordersRemoved); city.clients.forEach((c) => send(c, m)); }
+      city.ordersDirty.clear(); city.ordersRemoved = [];
+    }
+    for (const svc of city.kpiDirty) { const m = kpiMsg(city.kpi.get(svc)!); city.clients.forEach((c) => send(c, m)); }
+    city.kpiDirty.clear();
   }
 }, PUSH_MS);
 
@@ -180,7 +238,9 @@ function statsJson() {
   }
   const cityOnline: Record<string, number> = {};
   for (const c of cities.values()) cityOnline[c.cityId] = c.byIdx.filter((e) => e.online).length;
-  return { t: 'stats', sources: out, badPackets, rejectedVersion, staleRecords, cityOnline };
+  const cityOrders: Record<string, number> = {};
+  for (const c of cities.values()) if (c.orders.size) cityOrders[c.cityId] = c.orders.size;
+  return { t: 'stats', sources: out, badPackets, rejectedVersion, staleRecords, cityOnline, cityOrders, expiredOrders };
 }
 setInterval(() => {
   for (const s of sources.values()) { s.pps = s._p; s.posPerSec = s._pos; s._p = 0; s._pos = 0; }
@@ -286,7 +346,9 @@ const server = http.createServer((req, res) => {
       const city = loadCity(parts[2]);
       if (parts.length === 3) return json(res, 200, city);
       if (parts[3] === 'stations') return json(res, 200, loadStations(city));
-      if (parts[3] === 'stores') return json(res, 200, loadStores(city));
+      // ?set=dispatch：派单演示用的门店（外卖需求模型的门店），没有这份文件时退回普通门店
+      if (parts[3] === 'stores') return json(res, 200, url.searchParams.get('set') === 'dispatch' ? loadDispatchStores(city) ?? loadStores(city) : loadStores(city));
+      if (parts[3] === 'kpi') return json(res, 200, Object.fromEntries(cities.get(parts[2])?.kpi ?? []));
     }
     if (parts[1] === 'entity') {
       const c = cities.get(url.searchParams.get('city') ?? '');
@@ -310,6 +372,8 @@ wss.on('connection', (ws, req) => {
   send(ws, dictMsg(city.byIdx));
   send(ws, positionsFrame(city, online.map((e) => e.idx), []));
   if (city.stations.size) send(ws, stationsMsg(city));
+  if (city.orders.size) send(ws, ordersMsg(city.orders.values(), [], true));
+  for (const k of city.kpi.values()) send(ws, kpiMsg(k));
   ws.on('close', () => city.clients.delete(ws));
 });
 
