@@ -1,0 +1,128 @@
+% 第 8 节 外卖实验结果（模板）。数字写成双尖括号占位符，由 experiments/report.ts 填好后写成 08-delivery-results.tex。
+% 结论性的句子只在对应的清单跑完、看过表之后才写。
+
+本节的指标定义见第~\ref{sec:platform} 节，策略见第~\ref{sec:delivery} 节。表中“$\pm$”之后是 95\% 置信区间的半宽；配对差的区间不含零时加粗。准时率要对着与策略无关的上限看，标称场景下这个上限是 <<d1:base/D5:on_time_rate_ideal|pct1>>\%。
+
+\subsection{主对比：标称场景}\label{sec:deliv-main}
+
+表~\ref{tab:d1-summary} 是标称场景（8000 名骑手，期望每天 16 万单）下六个策略在 10 个评估种子上的结果，图~\ref{fig:deliv-ontime} 的左图画出了准时率及其区间。准时率从 D0 的 <<d1:base/D0:on_time_rate|pct1>>\% 逐级上升到 D5 的 <<d1:base/D5:on_time_rate|pct1>>\%，D5 距上限还有 <<d1:base/D5:gap_to_ideal|pct1>> 个百分点。
+
+\gentab{d1-summary}{外卖标称场景（8000 名骑手）各策略的汇总指标，10 个评估种子的均值与 95\% 区间半宽。“距上限”是准时率上限减去准时率；“12 点超时”是 12 点到 13 点之间下单的订单中超时的比例；“时长”指配送时长。}{d1-summary}
+
+\genfig{fig-deliv-ontime}{外卖各策略的准时率。左：标称场景；右：高负载（6000 名骑手）。圆点是各种子的均值，横线是 95\% 区间，竖虚线是与策略无关的准时率上限。数据来源：批量清单 \code{d1}。}{deliv-ontime}
+
+\gentab{d1-ladder}{外卖标称场景中阶梯上相邻两级的配对差（同种子相减之后的均值与 95\% 区间半宽）。最后一行是推荐方案 D5 相对批量匹配 D2 的总差别。}{d1-ladder}
+
+阶梯上每一级相对上一级的准时率提升都显著（表~\ref{tab:d1-ladder}）。各级的幅度相差很大，可以分成三段来看。
+
+第一段是从 D0 到 D1，准时率提高 <<d1:base/D1 vs base/D0:on_time_rate|pct1+ci>> 个百分点，是整条阶梯上最大的一步。D0 只把订单交给空闲的骑手，一人一次只送一单；D1 允许把新订单插进手上有单的骑手的计划。运力紧张时这一区别是决定性的：D0 下 12 点到 13 点之间下单的订单有 <<d1:base/D0:noon_late_share|pct1>>\% 超时，单均行驶距离 <<d1:base/D0:km_per_order|2>> 公里；D1 下这两个数降到 <<d1:base/D1:noon_late_share|pct1>>\% 和 <<d1:base/D1:km_per_order|2>> 公里。D0 的准时率在各种子之间的波动也远大于其他策略（区间半宽 <<d1:base/D0:on_time_rate|pct1half>> 个百分点，D1 是 <<d1:base/D1:on_time_rate|pct1half>> 个百分点），它的表现对当天的需求水平很敏感。
+
+第二段是从 D1 到 D2，把即时指派改成每 30 秒一次的批量匹配，准时率只提高 <<d1:base/D2 vs base/D1:on_time_rate|pct2+ci>> 个百分点。差别虽然显著，幅度却很小：30 秒内到达同一片区域的订单不多，批量匹配相对逐单贪心能够调换的余地有限。
+
+第三段是 D3 到 D5 的三级前瞻机制，合计提高 <<d1:base/D5 vs base/D2:on_time_rate|pct2+ci>> 个百分点，其中 D3 相对 D2 是 <<d1:base/D3 vs base/D2:on_time_rate|pct2+ci>>，D4 相对 D3 是 <<d1:base/D4 vs base/D3:on_time_rate|pct2+ci>>，D5 相对 D4 是 <<d1:base/D5 vs base/D4:on_time_rate|pct2+ci>>。这三级内部各个机制的贡献要靠消融实验拆开，见第~\ref{sec:deliv-abl} 小节。
+
+\genfig{fig-deliv-curves}{外卖标称场景的日内曲线（10 个种子的平均）。左：各钟点下单的订单中超时的比例；右：空闲骑手数。数据来源：批量清单 \code{d1} 的分时指标。}{deliv-curves}
+
+超时集中在午高峰（图~\ref{fig:deliv-curves}）。午高峰时空闲骑手数降到接近零，即使是 D5，12 点到 13 点之间下单的订单仍有 <<d1:base/D5:noon_late_share|pct1>>\% 超时，D2 是 <<d1:base/D2:noon_late_share|pct1>>\%。从 D4 到 D5，这一比例没有显著变化（配对差 <<d1:base/D5 vs base/D4:noon_late_share|pct1+ci>> 个百分点），而全天的准时率提高了：空闲引导的收益来自午高峰以外的时段，午高峰时没有空闲骑手可以引导。
+
+空闲引导是用里程换准时。D5 相对 D4，单均行驶距离多 <<d1:base/D5 vs base/D4:km_per_order|3ci>> 公里，配送时长的均值少 <<d1:base/D4 vs base/D5:duration_mean_s|0>> 秒，准时率多 <<d1:base/D5 vs base/D4:on_time_rate|pct2ci>> 个百分点（验收项 B7）。这笔交换是否值得取决于平台怎样给骑手的里程计价，本报告没有给里程定价，只把两个量并列报告。
+
+计算耗时方面，D5 单批决策耗时的 95 分位数是 <<d1:base/D5:batch_p95_ms|0>> 毫秒，D2 是 <<d1:base/D2:batch_p95_ms|0>> 毫秒，都远低于 1 秒的目标（验收项 B8）；批量周期是 30 秒，决策时间不构成约束。模拟一天的运行时间 D2 约 <<d1:base/D2:run_s|0>> 秒，D5 约 <<d1:base/D5:run_s|0>> 秒。
+
+\subsection{高负载}\label{sec:deliv-load}
+
+把骑手数从 8000 降到 6000，订单不变，结果见表~\ref{tab:d1-load-summary} 和表~\ref{tab:d1-load-ladder}，以及图~\ref{fig:deliv-ontime} 的右图。
+
+\gentab{d1-load-summary}{外卖高负载（6000 名骑手）下各策略的汇总指标，10 个评估种子。}{d1-load-summary}
+
+\gentab{d1-load-ladder}{外卖高负载下的配对差。}{d1-load-ladder}
+
+负载越高，前瞻机制的收益越大。6000 名骑手时 D5 相对 D2 的准时率高 <<d1:base+delivery.riders=6000/D5 vs base+delivery.riders=6000/D2:on_time_rate|pct2ci>> 个百分点，是标称场景下（<<d1:base/D5 vs base/D2:on_time_rate|pct2ci>>）的两倍多。逐级来看，D3 相对 D2 高 <<d1:base+delivery.riders=6000/D3 vs base+delivery.riders=6000/D2:on_time_rate|pct2ci>> 个百分点，区间不含零且为正，预先确定的验收项 B4（高负载下 D3 不低于 D2）成立；D4 相对 D3 高 <<d1:base+delivery.riders=6000/D4 vs base+delivery.riders=6000/D3:on_time_rate|pct2ci>>，D5 相对 D4 高 <<d1:base+delivery.riders=6000/D5 vs base+delivery.riders=6000/D4:on_time_rate|pct2ci>>。
+
+准时率的绝对水平仍然很低：D5 是 <<d1:base+delivery.riders=6000/D5:on_time_rate|pct1>>\%，12 点到 13 点之间下单的订单有 <<d1:base+delivery.riders=6000/D5:noon_late_share|pct1>>\% 超时。这个负载下运力本身不够，派单算法能够减轻超时，不能消除它。
+
+\subsection{负载：骑手规模}\label{sec:deliv-riders}
+
+订单不变，骑手数取 6000、7000、8000、9000 和 10000 五档，每档 5 个评估种子（表~\ref{tab:d2-levels}，图~\ref{fig:deliv-load}）。
+
+\gentab{d2-levels}{不同骑手规模下各策略的指标，5 个评估种子（6000 和 8000 两档取自主对比清单中相同的 5 个种子，所以数值与表~\ref{tab:d1-summary} 的 10 个种子均值略有不同）。行首的数字是骑手数。}{d2-levels}
+
+\genfig{fig-deliv-load}{不同骑手规模下的准时率（左）和单均行驶距离（右）。数据来源：批量清单 \code{d2} 和 \code{d1}。}{deliv-load}
+
+前瞻机制的收益随负载升高而增大。D5 相对 D2 的准时率提升，在 6000 名骑手时是 <<d2+d1:base+delivery.riders=6000/D5 vs base+delivery.riders=6000/D2:on_time_rate|pct2ci>> 个百分点，7000 名时是 <<d2+d1:base+delivery.riders=7000/D5 vs base+delivery.riders=7000/D2:on_time_rate|pct2ci>>，8000 名时是 <<d2+d1:base/D5 vs base/D2:on_time_rate|pct2ci>>，9000 名时是 <<d2+d1:base+delivery.riders=9000/D5 vs base+delivery.riders=9000/D2:on_time_rate|pct2ci>>，10000 名时是 <<d2+d1:base+delivery.riders=10000/D5 vs base+delivery.riders=10000/D2:on_time_rate|pct2ci>>，五档都显著，幅度随骑手数单调下降。运力充裕时订单本来就容易准时，派单算法可以改进的余地小：10000 名骑手时 D5 的准时率是 <<d2+d1:base+delivery.riders=10000/D5:on_time_rate|pct1>>\%，距上限只有 <<d2+d1:base+delivery.riders=10000/D5:gap_to_ideal|pct1>> 个百分点，D3 相对 D2 的差别（<<d2+d1:base+delivery.riders=10000/D3 vs base+delivery.riders=10000/D2:on_time_rate|pct2+ci>> 个百分点）已经不显著。
+
+把策略的差别换算成运力更直观。同一批种子上，用 D5 派 7000 名骑手，准时率比用 D2 派 8000 名骑手低 <<d2+d1:base/D2 vs base+delivery.riders=7000/D5:on_time_rate|pct2ci>> 个百分点；用 D5 派 8000 名比用 D2 派 9000 名低 <<d2+d1:base+delivery.riders=9000/D2 vs base/D5:on_time_rate|pct2ci>> 个百分点；用 D5 派 9000 名与用 D2 派 10000 名没有显著差别（<<d2+d1:base+delivery.riders=9000/D5 vs base+delivery.riders=10000/D2:on_time_rate|pct2+ci>> 个百分点）。也就是说，在这个负载范围内，从批量匹配换成推荐方案，效果接近于增加一千名骑手，略小于它。
+
+并单随负载变化的方向与预期一致：骑手越少，并单率越高。D3 的并单率在 6000 名骑手时是 <<d2+d1:base+delivery.riders=6000/D3:bundle_rate|pct1>>\%，10000 名时降到 <<d2+d1:base+delivery.riders=10000/D3:bundle_rate|pct1>>\%。空闲引导多出的里程在各档负载下相近，D5 相对 D4 的单均行驶距离在 6000 名骑手时多 <<d2+d1:base+delivery.riders=6000/D5 vs base+delivery.riders=6000/D4:km_per_order|3ci>> 公里，10000 名时多 <<d2+d1:base+delivery.riders=10000/D5 vs base+delivery.riders=10000/D4:km_per_order|3ci>> 公里。
+
+\subsection{雨天}\label{sec:deliv-rain}
+
+雨天场景把骑行的速度比从 0.85 降到 0.7，同时把订单量提高到 1.2 倍，全天如此（表~\ref{tab:d3-summary} 和表~\ref{tab:d3-diff}）。
+
+\gentab{d3-summary}{标称场景和雨天场景下各策略的指标，5 个评估种子。}{d3-summary}
+
+\gentab{d3-diff}{标称场景和雨天场景下的配对差。}{d3-diff}
+
+骑行变慢而承诺时长的算法不变，与策略无关的准时率上限从 <<d3+d1:base/D5:on_time_rate_ideal|pct1>>\% 降到 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D5:on_time_rate_ideal|pct1>>\%。各策略的准时率降得更多：D2 从 <<d3+d1:base/D2:on_time_rate|pct1>>\% 降到 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D2:on_time_rate|pct1>>\%，D5 从 <<d3+d1:base/D5:on_time_rate|pct1>>\% 降到 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D5:on_time_rate|pct1>>\%，D5 距上限还有 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D5:gap_to_ideal|pct1>> 个百分点。12 点下单的订单在雨天有七成左右或更多超时（D5 是 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D5:noon_late_share|pct1>>\%），平均超时从标称场景的一分多钟增加到四分钟以上（D5 是 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D5:late_mean_s|0>> 秒）。订单多了两成、每一单又要骑更久，8000 名骑手在午高峰明显不够用，派单算法只能补回缺口的一小部分。
+
+D5 相对 D2 的准时率提升在雨天是 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D5 vs base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D2:on_time_rate|pct2ci>> 个百分点，标称场景是 <<d3+d1:base/D5 vs base/D2:on_time_rate|pct2ci>> 个百分点。分到各级，雨天 D3 相对 D2 是 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D3 vs base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D2:on_time_rate|pct2+ci>>，D4 相对 D3 是 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D4 vs base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D3:on_time_rate|pct2+ci>>，D5 相对 D4 是 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D5 vs base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D4:on_time_rate|pct2+ci>> 个百分点，都比标称场景下的对应数字大（依次是 <<d3+d1:base/D3 vs base/D2:on_time_rate|pct2+ci>>、<<d3+d1:base/D4 vs base/D3:on_time_rate|pct2+ci>> 和 <<d3+d1:base/D5 vs base/D4:on_time_rate|pct2+ci>>）。这与负载实验的结论一致：运力越紧，派单方式的差别越大。雨天的并单也明显增多，D3 的并单率从 <<d3+d1:base/D3:bundle_rate|pct1>>\% 升到 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D3:bundle_rate|pct1>>\%，单均行驶距离比 D2 少 <<d3+d1:base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D2 vs base+travel.bike_ratio=0.7,delivery.demand_scale=1.2/D3:km_per_order|2ci>> 公里。
+
+雨天是全天的：场景文件不支持只在某个时段降低车速。另外，模型里的承诺时长和骑手在线人数都没有随下雨变化，实际运营中这两项都可能随天气调整。所以这里的准时率绝对值偏悲观，可以用的是策略之间的差别。
+
+\subsection{出餐不确定性}\label{sec:deliv-prep}
+
+出餐时间噪声的变异系数取 0.3、0.6（标称）和 0.9 三档。噪声越大，实际出餐晚于估计的订单越多，与策略无关的准时率上限也越低，所以这组实验同时看准时率和它与上限的差距（表~\ref{tab:d4-levels} 和表~\ref{tab:d4-diff}）。
+
+\gentab{d4-levels}{不同出餐不确定性下各策略的指标，5 个评估种子。行首的数字是出餐时间噪声的变异系数，0.6 是标称值。}{d4-levels}
+
+\gentab{d4-diff}{不同出餐不确定性下的配对差。行首的数字是出餐时间噪声的变异系数。}{d4-diff}
+
+出餐噪声的变异系数从 0.3 升到 0.9，与策略无关的准时率上限从 <<d4+d1:base+demand.patch.delivery.prep_noise_cv=0.3/D5:on_time_rate_ideal|pct1>>\% 降到 <<d4+d1:base+demand.patch.delivery.prep_noise_cv=0.9/D5:on_time_rate_ideal|pct1>>\%，D5 的准时率从 <<d4+d1:base+demand.patch.delivery.prep_noise_cv=0.3/D5:on_time_rate|pct1>>\% 降到 <<d4+d1:base+demand.patch.delivery.prep_noise_cv=0.9/D5:on_time_rate|pct1>>\%。准时率的下降比上限的下降更多：D5 距上限的差距在三档噪声下依次是 <<d4+d1:base+demand.patch.delivery.prep_noise_cv=0.3/D5:gap_to_ideal|pct1>>、<<d4+d1:base/D5:gap_to_ideal|pct1>> 和 <<d4+d1:base+demand.patch.delivery.prep_noise_cv=0.9/D5:gap_to_ideal|pct1>> 个百分点。可能的解释是，出餐不确定性除了让一部分订单注定超时以外，还使骑手在店里等餐，间接占用了运力；这里没有另做实验把两种效应分开。
+
+各策略的排名在三档噪声下都保持，阶梯上每一级的差别都显著。D5 相对 D2 的准时率提升依次是 <<d4+d1:base+demand.patch.delivery.prep_noise_cv=0.3/D5 vs base+demand.patch.delivery.prep_noise_cv=0.3/D2:on_time_rate|pct2ci>>、<<d4+d1:base/D5 vs base/D2:on_time_rate|pct2ci>> 和 <<d4+d1:base+demand.patch.delivery.prep_noise_cv=0.9/D5 vs base+demand.patch.delivery.prep_noise_cv=0.9/D2:on_time_rate|pct2ci>> 个百分点，随噪声增大略有减小，三个区间互相重叠，不能说有差别。
+
+D4 的时间缓冲原本是为出餐不确定性设计的，但它的收益并不随噪声增大：D4 相对 D3 的提升在三档下是 <<d4+d1:base+demand.patch.delivery.prep_noise_cv=0.3/D4 vs base+demand.patch.delivery.prep_noise_cv=0.3/D3:on_time_rate|pct2ci>>、<<d4+d1:base/D4 vs base/D3:on_time_rate|pct2ci>> 和 <<d4+d1:base+demand.patch.delivery.prep_noise_cv=0.9/D4 vs base+demand.patch.delivery.prep_noise_cv=0.9/D3:on_time_rate|pct2ci>> 个百分点，几乎相同。这与参数选择的结果一致：针对出餐估计的缓冲选定值是零，起作用的是把承诺时刻提前的缓冲，它对冲的是整条配送链路上的延误，不专门针对出餐。
+
+\subsection{批量间隔与并单上限}\label{sec:deliv-batch}
+
+批量间隔越长，同一批里能够凑成束的订单越多，订单等待指派的时间也越长。这组实验把 D3 的批量间隔取 15、30（标称）、60 和 120 秒，把一束最多的订单数从 3 降到 2，并在 D5 上试了 60 秒的间隔（表~\ref{tab:d5-summary} 和表~\ref{tab:d5-diff}）。
+
+\gentab{d5-summary}{不同批量间隔和并单上限下的指标，5 个评估种子。}{d5-summary}
+
+\gentab{d5-diff}{相对标称设置（间隔 30 秒，一束最多 3 单）的配对差。}{d5-diff}
+
+D3 的准时率在 15、30、60 秒三档下是 <<d5+d1:base/D3@batch_s=15:on_time_rate|pct1>>\%、<<d5+d1:base/D3:on_time_rate|pct1>>\% 和 <<d5+d1:base/D3@batch_s=60:on_time_rate|pct1>>\%，相对标称的 30 秒，15 秒是 <<d5+d1:base/D3@batch_s=15 vs base/D3:on_time_rate|pct2+ci>> 个百分点，60 秒是 <<d5+d1:base/D3@batch_s=60 vs base/D3:on_time_rate|pct2+ci>> 个百分点，差别在零点几个百分点以内。D5 把间隔从 30 秒改为 60 秒，准时率的变化是 <<d5+d1:base/D5@batch_s=60 vs base/D5:on_time_rate|pct2+ci>> 个百分点，不显著。间隔加长并没有带来更多的并单：三档下 D3 的并单率是 <<d5+d1:base/D3@batch_s=15:bundle_rate|pct1>>\%、<<d5+d1:base/D3:bundle_rate|pct1>>\% 和 <<d5+d1:base/D3@batch_s=60:bundle_rate|pct1>>\%。小节开头的预期（间隔越长，凑成束的订单越多）在这个范围内没有出现。
+
+间隔取 120 秒时 D3 的准时率降到 <<d5+d1:base/D3@batch_s=120:on_time_rate|pct1>>\%，比标称低 <<d5+d1:base/D3 vs base/D3@batch_s=120:on_time_rate|pct1ci>> 个百分点，12 点下单的订单有 <<d5+d1:base/D3@batch_s=120:noon_late_share|pct0>>\% 超时。订单等待指派的时间平均只多了 45 秒，不足以解释这么大的降幅。查时序文件，12 点到 13 点之间平均有 <<json:d5/diagnose.json:batch_120.noon_open_orders|0>> 张订单没有派出，同时有 <<json:d5/diagnose.json:batch_120.noon_idle|0>> 名骑手空闲；30 秒间隔下这两个数是 <<json:d5/diagnose.json:batch_30.noon_open_orders|0>> 和 <<json:d5/diagnose.json:batch_30.noon_idle|0>>。也就是说订单和骑手都有，只是没有配上。策略每一批最多处理 600 张订单、最多做三轮匹配、每张订单只看附近有限的候选骑手（手上有单的最多 8 名，空闲的最多 4 名，另加邻店候选），这些上限是按 30 秒的间隔定的；间隔拉长到四倍，每小时的批数只剩四分之一，积压一旦出现就越积越多。三个上限中哪一个先饱和没有进一步定位。所以表中 120 秒这一行反映的是这个实现的吞吐上限，不能读成批量间隔本身的效果；要公平地比较 120 秒，这几个上限需要随间隔一起放大，本轮没有做。
+
+把一束的订单数上限从 3 降到 2，五个种子的指标文件逐字节相同：标称场景下三单的束没有改变过任何一次派单。这与机制消融里成束没有可见贡献的结果一致（第~\ref{sec:deliv-abl} 小节）。
+
+\subsection{需求假设的稳健性}\label{sec:deliv-robust}
+
+合成需求里有两个只有量级依据的参数对外卖派单的影响最直接：门店单量的集中程度（变异系数越大，订单越集中在少数热门门店）和分区随机因子的变异系数（越大，当天各分区的单量偏离期望越多）。这组实验把前者从标称的 1.6 改为 0.8 和 2.4，把后者从标称的 0.3 改为 0 和 0.6，看 D2、D3、D5 的排名是否保持（表~\ref{tab:d7-summary} 和表~\ref{tab:d7-diff}）。
+
+\gentab{d7-summary}{不同需求假设下的指标，5 个评估种子。}{d7-summary}
+
+\gentab{d7-diff}{不同需求假设下的配对差。}{d7-diff}
+
+五种需求假设下 D2、D3、D5 的排名都相同，D3 相对 D2、D5 相对 D3 的配对差全部显著。D5 相对 D2 的准时率提升，门店集中度 0.8 时是 <<d7+d1:base+demand.patch.delivery.popularity_cv=0.8/D5 vs base+demand.patch.delivery.popularity_cv=0.8/D2:on_time_rate|pct2ci>> 个百分点，标称时是 <<d7+d1:base/D5 vs base/D2:on_time_rate|pct2ci>>，集中度 2.4 时是 <<d7+d1:base+demand.patch.delivery.popularity_cv=2.4/D5 vs base+demand.patch.delivery.popularity_cv=2.4/D2:on_time_rate|pct2ci>>；分区波动为 0 时是 <<d7+d1:base+demand.patch.delivery.zone_noise_cv=0/D5 vs base+demand.patch.delivery.zone_noise_cv=0/D2:on_time_rate|pct2ci>>，0.6 时是 <<d7+d1:base+demand.patch.delivery.zone_noise_cv=0.6/D5 vs base+demand.patch.delivery.zone_noise_cv=0.6/D2:on_time_rate|pct2ci>>。五个区间互相重叠，前瞻机制的收益对这两个参数不敏感。
+
+D5 的准时率在门店集中度 0.8、标称、2.4 三档下是 <<d7+d1:base+demand.patch.delivery.popularity_cv=0.8/D5:on_time_rate|pct1>>\%、<<d7+d1:base/D5:on_time_rate|pct1>>\% 和 <<d7+d1:base+demand.patch.delivery.popularity_cv=2.4/D5:on_time_rate|pct1>>\%，在分区波动 0、标称、0.6 三档下是 <<d7+d1:base+demand.patch.delivery.zone_noise_cv=0/D5:on_time_rate|pct1>>\%、<<d7+d1:base/D5:on_time_rate|pct1>>\% 和 <<d7+d1:base+demand.patch.delivery.zone_noise_cv=0.6/D5:on_time_rate|pct1>>\%。方向符合预期，幅度不到两个百分点，小于各档自身在种子之间的波动（区间半宽 2 到 4 个百分点），所以只能说趋势如此，不能说差别显著。并单率随集中度升高：D3 的并单率从 <<d7+d1:base+demand.patch.delivery.popularity_cv=0.8/D3:bundle_rate|pct1>>\% 升到 <<d7+d1:base+demand.patch.delivery.popularity_cv=2.4/D3:bundle_rate|pct1>>\%，订单集中在热门门店时更容易同店取餐。与策略无关的准时率上限在五种假设下都是 93.7\% 左右，它只取决于出餐噪声。
+
+这里只动了两个参数，各取两个偏离值。需求模型里还有其他只有量级依据的参数（顾客位置的距离衰减、各品类的日内曲线、骑手的在线曲线）没有逐一扰动；出餐噪声和单量水平的影响分别见前面的出餐不确定性和负载两组实验。
+
+\subsection{机制消融}\label{sec:deliv-abl}
+
+D3、D4、D5 各关掉一个机制，其余保持默认，在标称场景上用 5 个评估种子运行（表~\ref{tab:dabl-summary} 和表~\ref{tab:dabl-diff}）。配对差是“关掉之后减去完整版”，准时率的差为负表示这个机制有用。
+
+\gentab{dabl-summary}{标称场景下各消融变体的指标，5 个评估种子。}{dabl-summary}
+
+\gentab{dabl-diff}{关掉一个机制相对完整版的配对差。}{dabl-diff}
+
+关掉之后准时率显著下降的是：D3 的邻店候选（<<dabl+d1:base/D3@store_candidates=false vs base/D3:on_time_rate|pct2+ci>> 个百分点）、D4 的承诺缓冲（<<dabl+d1:base/D4@due_buffer_s=0 vs base/D4:on_time_rate|pct2+ci>>）、D3 的骑手时间计价（<<dabl+d1:base/D3@lambda_max=0 vs base/D3:on_time_rate|pct2+ci>>）和 D5 的空闲引导（<<dabl+d1:base/D5@guide=false vs base/D5:on_time_rate|pct2+ci>>）。邻店候选是其中最大的一项：它让计划里本来就要去附近门店取餐的骑手也成为候选，关掉之后并单率从 <<dabl+d1:base/D3:bundle_rate|pct1>>\% 降到 <<dabl+d1:base/D3@store_candidates=false:bundle_rate|pct1>>\%，单均行驶距离多 <<dabl+d1:base/D3@store_candidates=false vs base/D3:km_per_order|3ci>> 公里。空闲引导的效果最稳定（区间最窄），代价是单均行驶距离多 <<dabl+d1:base/D5 vs base/D5@guide=false:km_per_order|3ci>> 公里。
+
+D3 关掉成束，准时率的变化是 <<dabl+d1:base/D3@bundles=false vs base/D3:on_time_rate|pct2+ci>> 个百分点；只做一轮匹配是 <<dabl+d1:base/D3@match_rounds=1 vs base/D3:on_time_rate|pct2+ci>>；不重排顺序是 <<dabl+d1:base/D3@resequence=false vs base/D3:on_time_rate|pct2+ci>>；D4 不推迟承诺是 <<dabl+d1:base/D4@commit=false vs base/D4:on_time_rate|pct2+ci>>。四个区间都包含零，幅度都在零点一个百分点左右或更小。关掉成束之后并单率几乎不变（<<dabl+d1:base/D3@bundles=false:bundle_rate|pct1>>\% 对 <<dabl+d1:base/D3:bundle_rate|pct1>>\%）：骑手一趟带几单，是把新订单插进已有计划的结果，不需要先把等待中的订单凑成束。不推迟承诺时配送时长的均值反而短 <<dabl+d1:base/D4 vs base/D4@commit=false:duration_mean_s|1ci>> 秒。
+
+D5 关掉分区定价之后准时率是 <<dabl+d1:base/D5@zone_price=false:on_time_rate|pct1>>\%，比完整的 D5 高 <<dabl+d1:base/D5@zone_price=false vs base/D5:on_time_rate|pct2ci>> 个百分点，区间刚好不含零。也就是说 D5 相对 D4 的提升全部来自空闲引导，按分区的稀缺度给骑手时间定价在标称场景里没有帮助。D5 的默认开关是在训练种子上定的，这里不根据评估种子的结果去改它，只把这一点记下来；要不要关掉分区定价，应当在另外的种子和负载下再确认。
+
+消融只在标称场景做了。高负载和雨天下并单率高得多（6000 名骑手时约两成），成束和多轮匹配在那里是否仍然没有作用，没有检验。

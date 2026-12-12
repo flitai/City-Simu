@@ -1,0 +1,40 @@
+refs.tex 里仍需人工核对的条目
+==============================
+
+2026-12-12 更新：下列 14 条的卷、期、页码和作者名单已按 Crossref 的 DOI 记录补全（DOI 另用 OpenAlex 逐条核对存在）：
+chen2022、horl2021、joshi2021、ke2017、liang2012、liang2024、liu2021、pavone2012、simini2012、steever2019、tong2017、
+xu2018、yan2014，以及 mao2019 的期刊版信息。综述里已有的 15 条是原样抄的。
+
+一、书目信息仍不全（wang2025 只差出版信息）
+
+reyes2018    技术报告，没有 DOI，OpenAlex 未收录。2026-12-12 查 Optimization Online 的条目页
+             （https://optimization-online.org/2018/04/6571/）：发布日期 2018 年 4 月 10 日，页面没有另外的报告编号。
+             条目页的作者是按名字的字母顺序列的（Erera、Reyes、Savelsbergh、O'Neil、Sahasrabudhe），
+             refs.tex 里沿用的是通行引法的顺序（Reyes、Erera、Savelsbergh、Sahasrabudhe、O'Neil），没有对着全文首页核对。
+wang2025     作者名单和题目已补全（2026-12-12 下载数据集后对着仓库里那份 PDF 的首页核对）：
+             Hai Wang、Lei Zhao（通讯作者）、Kaile Yan、Xiaoyi Wang、Yile Liang、Jinghua Hao，
+             题目开头是 "Meituan: Operational-Level ..."。PDF 里没有期刊、卷期或 DOI（文件生成于 2025-11-03），
+             所以 refs.tex 里仍写作"稿件，随数据集仓库发布"。正式发表后要补出版信息。
+             11-calibration-sources.md 第 13 条提到的"同名的 Optimization Online 版"
+             （https://optimization-online.org/wp-content/uploads/2025/10/Meituan_INFORMS_TSL_OO.pdf）不是这篇：
+             打开首页看是 Auad R, Lagos F, Lagos T 的 "Data-Driven Optimization for Meal Delivery: A Reinforcement
+             Learning Approach for Order-Courier Assignment and Routing at Meituan"（投 Transportation Science 的稿件），
+             是用这份数据做的研究，不是数据集说明。本报告没有引用它。
+             数据集的许可（CC BY-NC 4.0，不得向第三方分发）要求发表基于该数据集的研究时致谢
+             "This research was supported by data provided by Meituan."；本报告目前只引用了说明论文里的统计数字，
+             没有使用数据集本身。以后用数据集做了标定或检验，报告里必须加这句致谢。
+bjtrc2019    缺发布时间。只有报告名和互联网档案馆的存档网址，年份按报告名写作 2019。
+
+二、读的不是正式发表的版本
+
+mao2019      正文引用的数字来自 2019 年 10 月的 SSRN 工作论文。期刊版（Journal of Operations Management, 2025,
+             DOI 10.1002/joom.1354）没有读，数字可能有出入。条目里已注明。改引期刊版的话正文数字要重新核对。
+ke2017、liang2012、yan2014   读的是 arXiv 预印本，条目里已注明。
+tong2017     读的是作者主页版，条目里已注明。
+ulmer2021    书目信息齐全，但项目没有取得全文；正文只引用了它研究的问题设定（出餐时刻随机），没有引用数字。
+
+三、外卖机制来源的核对状态
+
+30-delivery-design.md 第 2 节说明：Reyes 2018、Joshi 2021、Chen 2022、Steever 2019、Liu 2021、Liang 2024 各篇的机制
+是按摘要和写设计报告时对原文的了解归纳的，定稿前没有逐篇重读全文。第 5 节的阶梯表只把它们列为机制思路的来源，
+没有引用其中的数字或公式。要写得更具体，需要先核对原文。

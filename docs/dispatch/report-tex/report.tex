@@ -1,0 +1,330 @@
+% 由 experiments/report.ts 从 report.tpl.tex 生成，不要手改这个文件
+% !TEX program = xelatex
+% 这是模板。数字写成双尖括号占位符（写法见 experiments/report/notes.ts 的文件头），由 npm run exp:report -- --tex docs/dispatch/report-tex 填好后写成 report.tex。
+% 不要直接改 report.tex；表在 gen/tab-*.tex（同一条命令生成），图在 gen/fig-*.pdf（python3 experiments/report/figures.py 生成）。
+\documentclass[11pt, a4paper]{article}
+
+% 表格行距微调
+\renewcommand{\arraystretch}{1.22}
+
+% ===== 中文排版配置（XeLaTeX）=====
+\usepackage{fontspec}
+\defaultfontfeatures[\rmfamily,\sffamily]{Ligatures=TeX}
+\usepackage{xeCJK}
+% 西文字体：本机有 Times New Roman / Menlo 时按规定使用，否则退回开源等宽度替代字体
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+% TeX 连字只给正文字体，等宽字体不要：命令里的两个连字符不能变成短横线
+\IfFontExistsTF{Menlo}{\setmonofont[Scale=0.86]{Menlo}}{\setmonofont[Scale=0.86]{DejaVu Sans Mono}}
+% 中文字体：按字体名加载；字体服务不可见时按文件路径加载；两者都没有时退回 Noto CJK
+\newcommand{\fontdir}{/Users/zhiyu/Library/Fonts/}
+\IfFontExistsTF{Adobe Song Std}{%
+  \setCJKmainfont[ItalicFont={Adobe Kaiti Std}, BoldFont={FZXiaoBiaoSong-B05S}]{Adobe Song Std}
+  \setCJKsansfont{Adobe Heiti Std}
+  \setCJKmonofont{Adobe Fangsong Std}
+  \newCJKfontfamily\kaiti{Adobe Kaiti Std}
+}{%
+  \IfFileExists{\fontdir AdobeSongStd.otf}{%
+    \setCJKmainfont[Path=\fontdir, ItalicFont={AdobeKaitiStd.otf},
+                    BoldFont={FZXBSJW--GB1-0.ttf}]{AdobeSongStd.otf}
+    \setCJKsansfont[Path=\fontdir]{AdobeHeitiStd.otf}
+    \setCJKmonofont[Path=\fontdir]{AdobeFangsongStd.otf}
+    \newCJKfontfamily\kaiti[Path=\fontdir]{AdobeKaitiStd.otf}
+  }{%
+    \setCJKmainfont[BoldFont={Noto Serif CJK SC Bold}, ItalicFont={Noto Serif CJK SC}]{Noto Serif CJK SC}
+    \setCJKsansfont{Noto Sans CJK SC}
+    \setCJKmonofont{Noto Sans Mono CJK SC}
+    \newCJKfontfamily\kaiti{Noto Serif CJK SC}
+  }%
+}
+% ---------- 行距与首行缩进 ----------
+\usepackage{setspace}
+\renewcommand{\baselinestretch}{1.3}
+\usepackage{indentfirst}
+\setlength{\parindent}{2em}
+
+% ---------- arXiv preprint 版式 ----------
+\usepackage[margin=1.05in]{geometry}
+\usepackage{fancyhdr}\usepackage{titlesec}\usepackage{authblk}
+\usepackage{booktabs}\usepackage{longtable}\usepackage{array}\usepackage{float}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}\usepackage{adjustbox}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}\usepackage{xcolor}
+\usepackage[authoryear]{natbib}
+\usepackage{xurl}
+\usepackage[colorlinks=true, allcolors=blue!55!black]{hyperref}
+\urlstyle{same}
+\bibpunct{（}{）}{；}{a}{}{,}
+\setcitestyle{notesep={，}}
+\setlength{\bibsep}{3pt plus 1pt}
+\renewcommand{\refname}{参考文献}
+
+\newcommand{\zhtoday}{\number\year 年 \number\month 月 \number\day 日}
+\newcommand{\shorttitle}{城市路网上的网约车与外卖派单算法：平台、方案与实验}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\footnotesize 技术报告\ \textperiodcentered\ \zhtoday}
+\fancyhead[R]{\footnotesize \shorttitle}
+\fancyfoot[C]{\footnotesize\thepage}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\footnotesize\thepage}}
+
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{1.6ex plus .6ex}{0.9ex}
+\titlespacing*{\subsection}{0pt}{1.3ex plus .5ex}{0.7ex}
+
+\renewcommand{\figurename}{图}\renewcommand{\tablename}{表}
+\renewcommand{\abstractname}{摘要}
+\setlist[itemize]{itemsep=2pt, topsep=4pt, leftmargin=2em}
+\setlist[enumerate]{itemsep=2pt, topsep=4pt, leftmargin=2em}
+\newcommand{\keywords}[1]{\par\medskip\noindent\textbf{关键词}\quad #1\par}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% ---------- 由实验脚本生成的表和图 ----------
+% \gentab{文件名（不含 tab- 和 .tex）}{表题}{标签}：表体由 report.ts 生成，太宽时自动缩到版心宽
+\newcommand{\gentab}[3]{%
+  \IfFileExists{gen/tab-#1.tex}{%
+    \begin{table}[H]\centering\small
+    \caption{#2}\label{tab:#3}
+    \setlength{\tabcolsep}{4pt}%
+    \begin{adjustbox}{max width=\linewidth}\input{gen/tab-#1}\end{adjustbox}
+    \end{table}}{\par\noindent\textcolor{red}{（表 #1：对应的实验还没有产物）}\par}}
+% \genfig[宽度]{文件名（不含 .pdf）}{图题}{标签}：图由 figures.py 生成
+\newcommand{\genfig}[4][\linewidth]{%
+  \IfFileExists{gen/#2.pdf}{%
+    \begin{figure}[H]\centering
+    \includegraphics[width=#1]{gen/#2}
+    \caption{#3}\label{fig:#4}
+    \end{figure}}{\par\noindent\textcolor{red}{（图 #2：对应的实验还没有产物）}\par}}
+\IfFileExists{gen/facts.tex}{\input{gen/facts}}{\newcommand{\codehash}{---}\newcommand{\totalruns}{---}\newcommand{\reportstamp}{---}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\vspace{-1.2cm}\bfseries 城市路网上的网约车与外卖派单算法\\[4pt]
+       \large\mdseries 仿真平台、需求模型、分层方案与北京路网上的实验}
+\author[ ]{Zhiyu}
+\date{\zhtoday}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{center}\begin{minipage}{0.88\linewidth}
+\rule{\linewidth}{0.4pt}\\[4pt]
+{\centering\textbf{\abstractname}\par}\smallskip
+\small\setlength{\parindent}{2em}
+本报告在北京的真实路网（82709 个节点，不做区域聚合）上建立了一个确定性的离线仿真平台，用它比较两类即时调度算法：6000 辆电动无人车的网约车派单、空车调度与充电，以及 8000 名骑手的外卖派单与并单。订单由合成需求模型生成，模型的空间结构取自开放的用地和兴趣点数据，18 项有出处的统计目标全部落在容差之内。两类问题各有一条对照阶梯，相邻两级只差一个机制；主对比用 10 个评估种子，敏感性实验和机制消融用 3 到 5 个种子，以公共随机数下的配对差和 95\% 置信区间比较，共 \totalruns{} 次运行。网约车一侧贡献最大的是每 15 分钟求解一次的流体线性规划（R5）：电量折算后的利润占参考上界的比例从缺口调度（R3）的 87.2\% 升到 94.1\%，每天多 16.6\,$\pm$\,0.8 万元，其中一多半来自把充电挪到电价低的时段；充电设施偏紧时，把全日规划的对偶变量作为终端价值（R6-LP）比 R5 再多 4.0\,$\pm$\,0.8 万元。用时序差分修正的价值表是负面结果，利润低于缺口调度。外卖一侧，准时率从就近派单的 57.4\% 逐级升到推荐方案（D5）的 87.9\%，与策略无关的上限是 93.8\%；批量匹配之上起作用的是邻店候选、承诺缓冲、骑手时间计价和空闲引导四个机制，成束、延迟承诺和分区定价没有可见的贡献。改变车队和骑手规模、充电设施、电价结构、天气、出餐不确定性和需求假设之后，带滚动规划的网约车策略和外卖的 D5 在每种条件下仍是最好的，网约车规则类策略之间的先后则随条件变化。全部结论限于这个合成需求模型及其所试的扰动范围；报告中的数字都由脚本从实验产物填入。
+\\[4pt]\rule{\linewidth}{0.4pt}
+\end{minipage}\end{center}
+
+\keywords{网约车派单 \textperiodcentered\ 电动无人车队 \textperiodcentered\ 充电调度 \textperiodcentered\ 外卖派单 \textperiodcentered\ 并单 \textperiodcentered\ 流体线性规划 \textperiodcentered\ 合成需求 \textperiodcentered\ 可复现仿真}
+
+\bigskip
+
+% =====================================================================
+\section{引言}\label{sec:intro}
+
+\subsection{问题与动机}
+
+网约车和外卖是城市里两类规模最大的即时调度问题。平台每隔几秒到几十秒就要决定哪辆车接哪位乘客、哪位骑手取哪一单，决定的好坏直接反映在乘客的等待时间、订单的准时率和运力的利用率上。车队换成电动无人车之后，司机不听调度的问题消失了，电量和充电设施成为新的约束：派单、空车调度和充电三项决策共用同一批车辆，分开优化会互相抵消。
+
+作者此前就电动无人出租车的派单、调度与充电联合优化做过一次综述，梳理了仿真评估、网络流与模型预测控制、近似动态规划与强化学习、流体与排队模型四条方法路线。综述同时指出了现有证据的几处不足：算例规模只有数十到数百辆车、十个量级的区域，路网被聚合掉了；各篇论文的基线偏弱，彼此之间很少互相比较；指标口径不统一；结论对需求假设是否稳健很少有人检查。外卖派单不在那次综述的范围内，但面临同样的问题。
+
+本报告的工作是把这些方法放到同一个环境里检验。环境是北京的真实路网，不做区域聚合；网约车车队 6000 辆，充电站容量有限并带排队；外卖骑手 8000 人。在这个环境上，本报告为网约车和外卖各给出一套分层的派单方案，并各配一条对照阶梯：从最简单的就近派单开始，每一级只增加一个机制，使每个机制的贡献可以单独度量。
+
+\subsection{目标}
+
+工作开始时定了六项目标，结论一节（第~\ref{sec:conclusion} 节）逐项回答。
+\begin{enumerate}[label=G\arabic*]
+  \item \textbf{实验平台。}建立确定性的离线仿真内核：同一场景、同一策略、同一种子的结果逐字节相同；标称规模下模拟一天的时间在分钟量级，能够支撑几百次运行的批量实验。
+  \item \textbf{需求模型。}订单没有真实数据，需要合成。合成需求的空间结构取自开放的用地和兴趣点数据，行为参数取自文献，并用一组有出处的统计目标检验它与实际规律的接近程度。
+  \item \textbf{网约车方案。}给出派单、调度、充电分层联合的方案，在对照阶梯上度量每个机制对利润和服务水平的贡献，并与流体模型给出的参考上界比较。
+  \item \textbf{外卖方案。}给出批量匹配、并单和空闲引导的方案，在对照阶梯上度量每个机制对准时率的贡献，并与出餐不确定性决定的准时率上限比较。
+  \item \textbf{稳健性。}改变供需比、充电设施、负载和需求假设，检查各策略的排名是否保持。
+  \item \textbf{演示。}把派单过程接到已有的地图可视化链路上，原有链路的行为不变。
+\end{enumerate}
+
+\subsection{主要结果}
+
+\textbf{平台与需求模型。}内核在北京全路网上模拟一个工作日，网约车的规则类策略约 69 秒，外卖的推荐方案约 141 秒（多个进程并行时的数字）；同一场景、同一策略、同一种子的结果逐字节相同。本报告引用的 \totalruns{} 次运行全部通过守恒检查，没有抛锚和被拒的动作。合成需求的 18 项统计目标全部落在预先给定的容差之内（第~\ref{sec:demand} 节）。
+
+\textbf{网约车：贡献最大的机制是滚动的流体线性规划。}标称场景下，电量折算后的利润占参考上界的比例从就近派单（R0）的 85.2\% 到缺口调度（R3）的 87.2\%，再到滚动规划（R5）的 94.1\%；R5 相对 R3 每天多 16.56\,$\pm$\,0.77 万元，完成率从 95.9\% 升到 99.7\%。这部分收益有三个来源：更高的完成率，把充电挪到电价低的时段，以及调度和充电两项决策由同一个模型统一安排。换成单一电价后 R5 相对 R3 的优势降到 6.11\,$\pm$\,0.45 万元，可见其中一多半来自电价（第~\ref{sec:ride-main}、\ref{sec:ride-abl}、\ref{sec:ride-price} 小节）。
+
+\textbf{网约车：处理充电稀缺的机制只在充电成为约束时有用。}排队感知选站、电量感知规则一和以对偶变量作终端价值（R6-LP）三个机制，在充电偏紧场景里分别多 12.0\,$\pm$\,2.3、3.5\,$\pm$\,1.0 和 4.0\,$\pm$\,0.8 万元，在标称场景里是 $-$0.9\,$\pm$\,0.2、+1.2\,$\pm$\,0.6 和 $-$0.8\,$\pm$\,0.4 万元。规则一在车多、桩充裕、场站式布局或单一电价下为零或负，是一个要按场景开关的机制。
+
+\textbf{网约车：两项没有达到预期的结果。}用时序差分修正的价值表（R6-TD）占参考上界 83.5\%，低于缺口调度，原因是它学到的是每辆车的平均价值而规划需要边际价值（第~\ref{sec:neg-td} 小节）。滚动规划用默认参数没有达到一次运行不超过 5 分钟的目标：标称规模下单独运行一次需要 542 秒；提速变体是 214 秒，利润少 0.79\,$\pm$\,0.75 万元（第~\ref{sec:neg-misc} 小节）。
+
+\textbf{外卖：最大的一步是允许插单，前瞻机制的收益随负载增大。}标称场景下准时率从就近派单（D0）的 57.4\% 升到推荐方案（D5）的 87.9\%，与策略无关的上限是 93.8\%。允许把新订单插进手上有单的骑手的计划（D1）贡献 26.4\,$\pm$\,6.6 个百分点；批量匹配之上的三级前瞻机制合计 3.53\,$\pm$\,0.67 个百分点，6000 名骑手的高负载下是 7.47\,$\pm$\,0.78 个百分点，雨天是 7.98\,$\pm$\,1.09 个百分点。消融表明起作用的是邻店候选、承诺缓冲、骑手时间计价和空闲引导；成束、延迟承诺和分区定价没有可见的贡献（第~\ref{sec:deliv-abl}、\ref{sec:neg-deliv} 小节）。
+
+\textbf{稳健性。}网约车在 14 种偏离标称的条件下（车队规模、桩数、布局、桩功率、电价结构、潮汐强度、分区波动），带滚动规划的策略都是利润最高的；它的优势在车辆不够用时最小，3600 辆时相对 R3 只有 4.50\,$\pm$\,0.54 万元。规则类策略之间的先后随条件变化。外卖在骑手规模、天气、出餐噪声和两个需求参数的各种取值下，D2 到 D5 的排名都保持，只有批量间隔拉到 120 秒时策略每批的处理能力跟不上（第~\ref{sec:ride-fleet} 到 \ref{sec:ride-price} 小节，第~\ref{sec:deliv-results} 节）。
+
+\textbf{结论的范围。}需求是合成的，只模拟了一个普通工作日，车辆和骑手完全服从调度；参考上界偏乐观，策略与它的差距不能直接读成改进空间。预测误差和匹配半径两项计划中的实验没有做（第~\ref{sec:conclusion} 节的局限小节）。
+
+\subsection{本报告的结构}
+
+第~\ref{sec:platform} 节说明仿真平台、场景和指标。第~\ref{sec:demand} 节是需求模型及其检验。第~\ref{sec:ridehail} 节和第~\ref{sec:delivery} 节分别是网约车和外卖的方案与对照阶梯。第~\ref{sec:design} 节说明实验怎样设计、结果怎样统计、预先定下的判定标准是什么。第~\ref{sec:ride-results} 节和第~\ref{sec:deliv-results} 节是两类实验的结果。第~\ref{sec:negative} 节集中记录没有达到预期的结果和实现过程中对设计的修正。第~\ref{sec:conclusion} 节给出结论、建议和局限。附录给出复现命令、每张表对应的产物位置和地图演示的界面。
+
+报告中的全部数字都由脚本从实验产物中读取后填入正文和表格，没有手工抄写的数字；本次生成时可用的运行共 \totalruns{} 次。
+
+% =====================================================================
+\input{sections/02-platform}
+\input{sections/03-demand}
+\input{sections/04-ridehail}
+\input{sections/05-delivery}
+
+% =====================================================================
+\section{实验设计}\label{sec:design}
+
+\subsection{实验清单}
+
+实验分成两组。主对比在标称场景上运行阶梯上的全部策略，网约车另加充电偏紧场景，用 10 个评估种子。敏感性实验每次只改变一个自变量，运行阶梯上有代表性的几级，用 5 个评估种子；机制消融每次关掉推荐方案中的一个机制。全部实验按清单批量运行（表~\ref{tab:inventory}），一份清单对应一个产物目录。
+
+\begin{table}[H]\centering\footnotesize
+\caption{实验清单。“运行数”是清单里的运行次数，“可用”是本次生成报告时已经完成并通过检查的次数。}\label{tab:inventory}
+\IfFileExists{gen/tab-inventory.tex}{\begin{adjustbox}{max width=\linewidth}\input{gen/tab-inventory}\end{adjustbox}}{}
+\end{table}
+
+\subsection{公平性}
+
+策略之间的比较遵守四条规则。第一，同一场景、同一种子下，各策略面对逐条相同的订单、相同的初始车辆位置和电量；需求的随机数子流与策略的行为无关（第~\ref{sec:platform} 节）。第二，各策略能得到的信息相同：当前状态、需求模型的期望强度和各钟点的期望速度，都看不到未来的订单和行程时间的噪声；只有事后参考上界读取评估当天的订单。第三，需要历史数据或调参的环节只用训练种子：网约车的历史样本用种子 1001 到 1005，价值表的训练用 1101 到 1110，外卖策略的参数在 1001 到 1003 上选定；评估种子从 1 起，与训练种子不重叠。第四，基线不故意做弱：R0 和 D0 是文献与工程上常见的就近规则，阶梯上每一级都继承上一级的全部机制，默认参数不在评估种子上调整。
+
+\subsection{统计方法}
+
+每个“场景、策略”组合在若干个评估种子上各运行一次，每次是一个完整的工作日。表中报告各种子的均值和 95\% 置信区间的半宽，区间按 $t$ 分布计算。比较两个策略时利用公共随机数：先对同一种子的两次结果相减，再对差值做统计，称为配对差。同一天的订单对两个策略是相同的，日与日之间的波动在相减时抵消，所以配对差的区间通常比两个均值各自的区间窄得多。配对差的 95\% 区间不包含零时，本报告称这个差别显著，并在表中加粗。
+
+种子数按实验的用途取：主对比 10 个，敏感性实验 5 个，机制消融 3 到 5 个，规模实验（第~\ref{sec:ride-scale} 小节）只有 1 个。显著性判断没有做多重比较校正：报告里同时列出的配对差有上百个，个别区间刚好不含零的差别应当谨慎对待，正文只对区间明显远离零的差别下结论。
+
+\subsection{预先确定的判定标准}
+
+验收项在各里程碑的设计报告里先于实验写定（表~\ref{tab:criteria}）。没有预设判据的对照项只报告数值。
+
+\begin{table}[H]\centering\small
+\caption{预先确定的验收项。编号沿用设计报告：A 开头的是网约车，B 开头的是外卖，P 开头的是平台和需求模型。}\label{tab:criteria}
+\begin{tabular}{L{0.9cm}L{7.6cm}L{5.6cm}}
+\toprule
+编号 & 内容 & 判定标准 \\
+\midrule
+P1 & 同场景、同策略、同种子重复运行 & 汇总指标和分时指标文件逐字节相同 \\
+P2 & 守恒：每个订单恰有一个终态，电量账收支相符，桩和载量不超限 & 全部运行都通过；被拒动作数和抛锚次数为零 \\
+P3 & 需求模型的 18 项统计目标 & 每项的实测值落在预先给定的容差内 \\
+A3 & 没有策略超过参考上界 & 两个场景、全部种子上，各策略的电量折算后利润都不超过同种子的参考上界 \\
+A4 & 全日规划的阈值结构 & 离充电站近的分区，被派去充电的车电量更高；报告相关系数 \\
+A5 & 时序差分训练的收敛 & 训练后半程的误差绝对值均值低于前半程 \\
+A6 & R5 相对 R3、R6 相对 R5 的差别 & 没有预设判据，报告配对差 \\
+A7 & 带前瞻的策略的运行时间 & 目标是一次运行不超过 5 分钟 \\
+B4 & 高负载（6000 骑手）下 D3 的准时率不低于 D2 & 配对差不为负 \\
+B5 & D2 到 D5 各级的差别 & 没有预设判据，报告配对差 \\
+B6 & 外卖各机制的消融 & 报告每个机制关掉之后的变化 \\
+B7 & 空闲引导的代价 & 一并报告多出的里程和换来的准时率 \\
+B8 & 外卖单批决策耗时 & 目标是 95 分位数不超过 1 秒 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{运行环境}
+
+实验在一台 10 核（4 个性能核、6 个能效核）、32 GB 内存的个人计算机上运行，程序是单线程的 TypeScript，由 Node.js 直接执行，几份清单同时运行，并行的进程最多 10 个。每次运行在产物中记录一个代码摘要值，覆盖内核、策略、需求模型、场景文件和城市数据的全部文件；本报告引用的运行摘要值为 \code{\codehash}，即全部出自同一份代码。表中的运行耗时是在多个进程并行的负载下测得的：能效核上的运行比性能核慢，批量运行期间机器的内存也是吃紧的，所以这些耗时只用于量级判断，不用于精确比较；规模与耗时一组实验（第~\ref{sec:ride-scale} 小节）在其他清单全部结束之后单独运行。
+
+\subsection{与计划的偏差}
+
+实验的范围相对最初的计划有四处缩减。其一，敏感性实验用 5 个种子，计划是不少于 10 个，原因是总的计算量；5 个种子下区间仍然偏宽的结论，正文中标明。其二，网约车需求稳健性实验里的“预测误差”一项和批量窗口实验里的“匹配半径”一项没有做：两项都需要先改策略和场景的接口，而批量实验期间代码是冻结的。其三，外卖的雨天场景是全天降雨（骑行速度降低、单量增加），不是只在午高峰降雨，因为场景文件不支持分时段改写。其四，计划中的“骑手规模”实验与“负载”实验是同一个自变量，合并为一项。
+
+% =====================================================================
+\section{网约车实验结果}\label{sec:ride-results}
+
+\input{sections/07-ride-results}
+
+% =====================================================================
+\section{外卖实验结果}\label{sec:deliv-results}
+
+\input{sections/08-delivery-results}
+
+% =====================================================================
+\section{未达预期的结果与对设计的修正}\label{sec:negative}
+
+\input{sections/09-negative}
+
+% =====================================================================
+\section{结论与建议}\label{sec:conclusion}
+
+\input{sections/10-conclusion}
+
+% =====================================================================
+\begin{thebibliography}{99}
+\input{refs}
+\end{thebibliography}
+
+% =====================================================================
+\appendix
+\section{复现方法}\label{sec:repro}
+
+全部实验由仓库里的脚本驱动，需要 Node.js 20 以上版本，不需要编译。下面的命令都在仓库根目录执行。
+
+{\small
+\begin{verbatim}
+# 单元测试
+npm test
+# 需求模型的检验，产物在 experiments/results/demand-validate/
+npm run demand:validate -- beijing 5
+# 单次运行；外卖把策略名换成 D0 到 D5
+npm run exp -- --scenario base --policy R5 --seed 1
+# 场景参数用 --set 改写，策略的机制开关用 --popt
+npm run exp -- --scenario base --policy D5 --seed 1 \
+    --set delivery.riders=6000 --popt guide=false
+# 事后参考上界
+npx tsx experiments/ub.ts --scenario base --seed 1
+# 价值表的训练
+npx tsx experiments/train-value.ts --scenario base --days 10
+# 批量运行一份清单（清单文件在 experiments/sweeps/），中断后重新执行会跳过已完成的运行
+npm run exp:sweep -- h1 --jobs 6
+# 生成 HTML 报告和各表的 CSV，产物在 experiments/results/report/
+npm run exp:report
+# 生成本报告：先生成表和正文，再生成图，然后用 XeLaTeX 编译两遍
+npm run exp:report -- --tex docs/dispatch/report-tex
+python3 experiments/report/figures.py
+cd docs/dispatch/report-tex && xelatex report.tex && xelatex report.tex
+\end{verbatim}
+}
+
+历史样本缓存（\code{experiments/cache/}）在第一次运行带前瞻的网约车策略时生成，约需 10 分钟；多个进程同时生成同一份缓存会互相覆盖，批量运行之前应先单独运行一次。
+
+\section{表与产物的对应}\label{sec:trace}
+
+每次运行的产物在 \code{experiments/results/} 下按“清单名/运行编号”分目录存放，包括元数据 \code{meta.json}、汇总指标 \code{metrics.json}、分时指标 \code{timeseries.csv} 和计时 \code{timing.json}。运行编号由场景、策略、策略参数、种子和场景改写拼成。正文中各表所用的清单见表~\ref{tab:trace}；每张表另有一份同名的 CSV，在 \code{experiments/results/report/csv/} 下，全部运行的逐次指标在同一目录的 \code{runs.csv} 中。
+
+\begin{table}[H]\centering\small
+\caption{正文各小节的表和图所用的批量清单。}\label{tab:trace}
+\begin{tabular}{L{5.4cm}L{2.6cm}L{6.2cm}}
+\toprule
+内容 & 清单 & 说明 \\
+\midrule
+网约车主对比（标称、充电偏紧） & \code{h1}、\code{h1td} & R6-TD 单独在 \code{h1td} 里，3 个种子 \\
+车队规模 & \code{h2}、\code{h1} & 标称规模一档取自 \code{h1} \\
+充电设施 & \code{h3}、\code{h1} & 同上 \\
+电量感知规则的消融 & \code{h4} & \\
+网约车需求稳健性 & \code{h5}、\code{h1} & \\
+分时电价 & \code{h6}、\code{h1} & \\
+规模与耗时 & \code{h7}、\code{h7solo} & 单种子，单独运行 \\
+批量窗口 & \code{h8}、\code{h1} & \\
+滚动规划的机制消融 & \code{habl}、\code{h1} & \\
+外卖主对比与高负载 & \code{d1} & \\
+外卖负载、雨天、出餐不确定性 & \code{d2}、\code{d3}、\code{d4}、\code{d1} & 标称一档取自 \code{d1} \\
+批量间隔与并单上限、需求稳健性 & \code{d5}、\code{d7}、\code{d1} & \\
+外卖机制消融 & \code{dabl}、\code{d1} & \\
+需求模型的检验 & （不属于批量清单） & \code{demand-validate/beijing.json} \\
+价值表的训练记录 & （不属于批量清单） & \code{base-train-R6TD/curve.csv}（偏紧场景把 \code{base} 换成 \code{tight}） \\
+全日规划的结构分析 & （不属于批量清单） & \code{base-dayplan-s1/summary.json}（同上） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{地图演示}\label{sec:demo}
+
+派单过程接入了项目原有的可视化链路：派单模拟器把离线实验所用的同一套内核和策略按“真实时间乘倍速”推进，把车辆和骑手的位置、未完成的订单和运营指标用 UDP 报文发给网关，网关经 WebSocket 推给浏览器（图~\ref{fig:demo}）。报文格式只追加了三个车辆状态（接驾、载客、调度空驶）和订单、指标两种报文，没有改动已有的字段编号；原有的模拟器不改，它运行时界面与接入之前相同。启动命令是 \code{npm run dev:dispatch}，策略、起始钟点和倍速由环境变量指定。
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{fig/demo-city}
+\caption{派单演示的界面（北京，网约车策略 R3，外卖策略 D5，10 倍速，仿真时间上午 10 点 56 分）。左栏是由数据源给出的运营指标和图层开关，地图上是车辆、骑手、门店、充电站和未完成的订单。截图取自实际运行。}\label{fig:demo}
+\end{figure}
+
+\end{document}

@@ -1,0 +1,19 @@
+% 由 experiments/report.ts 生成，不要手改
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & \shortstack{完成率\\{\scriptsize \%}} & \shortstack{等待均值\\{\scriptsize 秒}} & \shortstack{空驶占比\\{\scriptsize \%}} & \shortstack{调度里程\\{\scriptsize 万公里}} & \shortstack{排队均值\\{\scriptsize 秒}} & \shortstack{电费\\{\scriptsize 万元}} & \shortstack{折算后利润\\{\scriptsize 万元}} & \shortstack{占参考上界\\{\scriptsize \%}} \\
+\midrule
+R0 就近即时 & 86.19{\scriptsize\,$\pm$\,1.44} & 358.7{\scriptsize\,$\pm$\,2.3} & 27.6{\scriptsize\,$\pm$\,0.2} & 0.00{\scriptsize\,$\pm$\,0.00} & 8152{\scriptsize\,$\pm$\,212} & 10.02{\scriptsize\,$\pm$\,0.10} & 185.73{\scriptsize\,$\pm$\,2.38} & 78.39{\scriptsize\,$\pm$\,1.29} \\
+R1 批量匹配 & 86.23{\scriptsize\,$\pm$\,1.45} & 354.8{\scriptsize\,$\pm$\,2.5} & 27.1{\scriptsize\,$\pm$\,0.2} & 0.00{\scriptsize\,$\pm$\,0.00} & 8319{\scriptsize\,$\pm$\,253} & 9.97{\scriptsize\,$\pm$\,0.10} & 186.17{\scriptsize\,$\pm$\,2.36} & 78.57{\scriptsize\,$\pm$\,1.30} \\
+R2 排队感知选站 & 91.34{\scriptsize\,$\pm$\,0.52} & 325.4{\scriptsize\,$\pm$\,5.7} & 25.9{\scriptsize\,$\pm$\,0.3} & 0.00{\scriptsize\,$\pm$\,0.00} & 3428{\scriptsize\,$\pm$\,335} & 15.73{\scriptsize\,$\pm$\,0.32} & 198.14{\scriptsize\,$\pm$\,4.55} & 83.58{\scriptsize\,$\pm$\,0.56} \\
+PK power-of-k（文献基线） & 87.68{\scriptsize\,$\pm$\,1.23} & 385.7{\scriptsize\,$\pm$\,6.4} & 28.4{\scriptsize\,$\pm$\,0.3} & 0.00{\scriptsize\,$\pm$\,0.00} & 5448{\scriptsize\,$\pm$\,453} & 15.61{\scriptsize\,$\pm$\,0.32} & 192.91{\scriptsize\,$\pm$\,3.36} & 81.40{\scriptsize\,$\pm$\,0.97} \\
+R3 缺口调度 & 93.60{\scriptsize\,$\pm$\,0.84} & 273.4{\scriptsize\,$\pm$\,9.1} & 27.4{\scriptsize\,$\pm$\,0.2} & 6.46{\scriptsize\,$\pm$\,0.30} & 4198{\scriptsize\,$\pm$\,357} & 16.41{\scriptsize\,$\pm$\,0.26} & 202.89{\scriptsize\,$\pm$\,4.03} & 85.60{\scriptsize\,$\pm$\,0.84} \\
+R4-H1 电量感知规则一 & 94.41{\scriptsize\,$\pm$\,0.48} & 260.7{\scriptsize\,$\pm$\,8.2} & 26.8{\scriptsize\,$\pm$\,0.2} & 6.60{\scriptsize\,$\pm$\,0.19} & 1204{\scriptsize\,$\pm$\,243} & 16.90{\scriptsize\,$\pm$\,0.20} & 206.43{\scriptsize\,$\pm$\,4.96} & 87.07{\scriptsize\,$\pm$\,0.49} \\
+R4-H2 电量感知规则二 & 93.18{\scriptsize\,$\pm$\,0.90} & 277.3{\scriptsize\,$\pm$\,7.3} & 27.0{\scriptsize\,$\pm$\,0.2} & 5.79{\scriptsize\,$\pm$\,0.24} & 4302{\scriptsize\,$\pm$\,390} & 15.92{\scriptsize\,$\pm$\,0.27} & 202.31{\scriptsize\,$\pm$\,3.85} & 85.35{\scriptsize\,$\pm$\,0.88} \\
+R4 两条规则 & 94.24{\scriptsize\,$\pm$\,0.48} & 262.8{\scriptsize\,$\pm$\,7.6} & 26.5{\scriptsize\,$\pm$\,0.2} & 6.16{\scriptsize\,$\pm$\,0.17} & 1148{\scriptsize\,$\pm$\,210} & 16.71{\scriptsize\,$\pm$\,0.22} & 206.15{\scriptsize\,$\pm$\,4.95} & 86.95{\scriptsize\,$\pm$\,0.49} \\
+R5 滚动线性规划 & 97.89{\scriptsize\,$\pm$\,0.95} & 201.7{\scriptsize\,$\pm$\,8.9} & 31.6{\scriptsize\,$\pm$\,0.1} & 21.09{\scriptsize\,$\pm$\,0.32} & 2617{\scriptsize\,$\pm$\,94} & 14.20{\scriptsize\,$\pm$\,0.37} & 214.00{\scriptsize\,$\pm$\,4.08} & 90.29{\scriptsize\,$\pm$\,0.90} \\
+R6-LP 对偶变量作价值 & 98.54{\scriptsize\,$\pm$\,0.94} & 201.6{\scriptsize\,$\pm$\,11.4} & 30.5{\scriptsize\,$\pm$\,0.2} & 19.99{\scriptsize\,$\pm$\,0.28} & 2245{\scriptsize\,$\pm$\,72} & 14.35{\scriptsize\,$\pm$\,0.35} & 217.98{\scriptsize\,$\pm$\,4.76} & 91.95{\scriptsize\,$\pm$\,0.66} \\
+R6-TD 时序差分价值表 & 91.44{\scriptsize\,$\pm$\,1.31} & 312.4{\scriptsize\,$\pm$\,7.7} & 48.6{\scriptsize\,$\pm$\,0.6} & 51.07{\scriptsize\,$\pm$\,0.80} & 7792{\scriptsize\,$\pm$\,597} & 21.75{\scriptsize\,$\pm$\,0.07} & 173.65{\scriptsize\,$\pm$\,3.01} & 74.84{\scriptsize\,$\pm$\,0.83} \\
+参考上界 UB & 100.00{\scriptsize\,$\pm$\,0.00} & --- & --- & --- & --- & 6.89{\scriptsize\,$\pm$\,0.37} & 237.14{\scriptsize\,$\pm$\,6.90} & 100.00{\scriptsize\,$\pm$\,0.00} \\
+\bottomrule
+\end{tabular}

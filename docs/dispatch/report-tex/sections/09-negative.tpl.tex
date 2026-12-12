@@ -1,0 +1,78 @@
+% 第 9 节 未达预期的结果与对设计的修正（模板）。数字写成双尖括号占位符，由 experiments/report.ts 填好后写成 09-negative.tex。
+
+本节集中记录没有达到预期的结果。它们与前两节的正面结果同样是实验的产出：一个机制没有起作用，或者起了反作用，说明的是它在这个问题结构下的适用边界。每一项都给出现象、原因分析和对结论的影响。
+
+\subsection{时序差分修正的价值表使策略变差}\label{sec:neg-td}
+
+\textbf{预期。}第~\ref{sec:ridehail} 节的设计是：价值表先取全日规划的对偶变量（R6-LP），再用仿真轨迹做时序差分修正（R6-TD），修正之后的表应当更贴近仿真中车辆的实际收益，策略不应变差。验收项 A5 要求训练的后半程误差低于前半程。
+
+\textbf{现象。}R6-TD 在两个场景上各用 3 个评估种子运行。标称场景下它的电量折算后利润占参考上界的 <<h1+h1td:base/R6-TD:ub_ratio|pct1>>\%，同样三个种子上相对 R5 的配对差是 <<h1+h1td:base/R6-TD vs base/R5:profit_adj_wan|2+ci>> 万元，相对不做前瞻的 R3 是 <<h1+h1td:base/R6-TD vs base/R3:profit_adj_wan|2+ci>> 万元；充电偏紧场景下相对 R5 的配对差是 <<h1+h1td:tight/R6-TD vs tight/R5:profit_adj_wan|2+ci>> 万元。训练也没有收敛（图~\ref{fig:td-training}）：标称场景下时序差分误差绝对值的均值，前五天平均为 <<json:base-train-R6TD/diagnose.json:td_err_first_half|2>> 元，后五天为 <<json:base-train-R6TD/diagnose.json:td_err_second_half|2>> 元，后半程没有降低，A5 不通过；价值表在最后一天相对前一天的平均变化仍有 <<csv:base-train-R6TD/curve.csv:last:table_abs_change_mean|1>> 元。
+
+\genfig[0.92\linewidth]{fig-td-training}{价值表的训练过程（标称场景，训练种子 1101 到 1110，每天是一次完整的 24 小时仿真）。左：时序差分误差绝对值的均值；右：价值表相对前一天的平均变化。数据来源：\code{base-train-R6TD/curve.csv}。}{td-training}
+
+\textbf{原因。}损害来自规划层照着价值表大量调车、大量充电。标称场景种子 1 上，滚动规划一天要求的调度车次，R5 是 <<json:h1/base-R5-s1/timing.json:diag.movesAsked|0>>，R6-TD 是 <<json:h1td/base-R6-TD-s1/timing.json:diag.movesAsked|0>>；要求的充电车次分别是 <<json:h1/base-R5-s1/timing.json:diag.chargesAsked|0>> 和 <<json:h1td/base-R6-TD-s1/timing.json:diag.chargesAsked|0>>。三个种子平均，R6-TD 的调度里程是 <<h1+h1td:base/R6-TD:km_rebalance_wan|1>> 万公里，充电量是 <<h1+h1td:base/R6-TD:charged_wan_kwh|1>> 万千瓦时。
+
+价值表的水平说明了规划层为什么这样做。全日规划的对偶变量在 0 点各电量档的全城平均是 <<json:base-train-R6TD/diagnose.json:dual_t0_min|0>> 到 <<json:base-train-R6TD/diagnose.json:dual_t0_max|0>> 元。训练一天之后，价值表各分区、各电量档、各时段的平均值是 <<json:base-train-R6TD/diagnose.json:day0.level_mean|0>> 元；训练十天之后升到 <<json:base-train-R6TD/diagnose.json:trained.level_mean|0>> 元，最高的时段达到 <<json:base-train-R6TD/diagnose.json:trained.level_period_max|0>> 元。电量方向上，相邻两档的价值差折合每千瓦时 <<json:base-train-R6TD/diagnose.json:trained.slope_per_kwh_mean|2>> 元（训练一天之后是 <<json:base-train-R6TD/diagnose.json:day0.slope_per_kwh_mean|2>> 元，对偶变量在 0 点是 <<json:base-train-R6TD/diagnose.json:dual_slope_per_kwh_t0|2>> 元），而充电电价只有 0.28 到 1.12 元。
+
+两种价值的含义不同。对偶变量是边际价值：某个状态多一辆车，全日的目标值增加多少。时序差分的更新目标是“这辆车这一段的净收入加下一个状态的价值”，学到的是平均价值：一辆车从这个状态出发到一天结束平均还能挣多少。车辆多的时候，再多一辆车并不能多挣同样多的钱，所以平均价值高于边际价值；表的水平随训练天数上升，朝每辆车一天的平均收益这个量级靠拢。滚动规划的终端价值对车数是线性的，没有“车多了就不值钱”的饱和；它把平均价值在分区之间、电量档之间的差当成边际收益，于是成批地调车，不论电价高低地充电。
+
+为确认损害来自规划终端而不是匹配边权，另做了一次消融（标称场景种子 1）：价值表只用作滚动规划的终端价值，不进入匹配边权。电量折算后的利润是 <<json:base-R6-TD@value_in_matching=false-s1/metrics.json:profit_adj|wan2>> 万元，与价值表同时进入匹配时（<<json:h1td/base-R6-TD-s1/metrics.json:profit_adj|wan2>> 万元）接近，要求的调度车次仍是 <<json:base-R6-TD@value_in_matching=false-s1/timing.json:diag.movesAsked|0>>。
+
+\textbf{影响。}R6-TD 不作为推荐方案，本报告没有调整步长或训练天数去挽救它：即使训练收敛，收敛到的也是平均价值，用作规划终端在方向上就是错的。可行的修改有三种，都需要另行设计和验证，不在本轮范围内：其一，时序差分只学习相对对偶变量的修正量，并对修正量限幅；其二，平均价值只进入匹配边权，规划终端仍用对偶变量——匹配是一对一的，天然带有饱和，文献中把学到的价值用于派单的做法 \citep{xu2018} 正是这种用法；其三，直接学习边际价值，例如对车数做扰动的有限差分。
+
+\subsection{对偶变量给出的电量敏感度在分区之间几乎没有差别}\label{sec:neg-sens}
+
+\textbf{预期。}\citet{afeche2026} 的流体模型分析给出两个结构性结论：离充电站远的地方，电量更“值钱”，即电量敏感度更高；离充电站近的地方，车辆在较高的电量就去充电。验收项 A4 检查全日规划的解是否有同样的结构，设计上还打算用对偶变量算出的电量敏感度替换 R4 规则二里“到最近充电站的路程”这个代理量。
+
+\textbf{现象。}第二个结论成立，第一个不成立。全日规划的解中，各粗分区被派去充电的车辆的平均电量状态与该分区到最近充电站的平均路程负相关，相关系数在标称场景是 <<json:base-dayplan-s1/summary.json:corr_charge_soc_dist|2>>，在充电偏紧场景是 <<json:tight-dayplan-s1/summary.json:corr_charge_soc_dist|2>>；按到站路程的中位数把分区分成近、远两组，标称场景下两组充电时的平均电量状态是 <<json:base-dayplan-s1/summary.json:charge_soc_near|2>> 和 <<json:base-dayplan-s1/summary.json:charge_soc_far|2>>，偏紧场景下是 <<json:tight-dayplan-s1/summary.json:charge_soc_near|2>> 和 <<json:tight-dayplan-s1/summary.json:charge_soc_far|2>>。离站近的分区在更高的电量就去充电，与文献一致。
+
+电量敏感度则不然。把敏感度取为价值表中电量状态 0.4 与 0.2 两档的价值之差对全天取平均，近、远两组的均值在标称场景是 <<json:base-dayplan-s1/summary.json:sens_near_mean|2>> 元和 <<json:base-dayplan-s1/summary.json:sens_far_mean|2>> 元，在偏紧场景是 <<json:tight-dayplan-s1/summary.json:sens_near_mean|2>> 元和 <<json:tight-dayplan-s1/summary.json:sens_far_mean|2>> 元，两组几乎相同。统计只包括日订单不少于 50 单的分区，标称场景有 <<json:base-dayplan-s1/summary.json:zones_active|0>> 个。
+
+\textbf{原因分析。}这个模型里的粗分区面积约 36 平方公里，车辆在一个时段内就能跨越相邻的分区；标称场景的 81 个粗分区中有 30 个有充电站，没有站的分区也可以直接去邻近分区的站。在这样的尺度上，“离站远”造成的差别只有几公里的空驶，折成的价值差远小于电量本身的价值，被时段和电量档的离散化抹平了。文献中的结论来自区域更少、站点更稀的算例。这一解释是根据模型结构做的推断，没有用更细的分区或更稀的站点做对照实验加以验证。
+
+\textbf{影响。}R4 规则二没有换用对偶变量：换进去之后各分区的敏感度几乎是同一个常数，规则二会退化成与规则一相同的规则。规则二仍使用到站路程这个代理量，它的效果见第~\ref{sec:ride-results} 节。
+
+\subsection{外卖：成束、延迟承诺和分区定价没有可见的贡献}\label{sec:neg-deliv}
+
+外卖阶梯的后三级各包含两个机制：D3 是邻店候选和成束，D4 是承诺缓冲和延迟承诺，D5 是分区定价和空闲引导。设计报告把每一对里的两个机制都当作收益的来源。消融的结果（第~\ref{sec:deliv-abl} 小节）是每一对里只有一个起作用。
+
+\textbf{成束。}设计的设想是先把出餐时间和位置都接近的订单凑成束，再整束指派，以减少骑手往返门店的次数。标称场景下关掉成束，准时率的变化是 <<dabl+d1:base/D3@bundles=false vs base/D3:on_time_rate|pct2+ci>> 个百分点，并单率不变；把一束的上限从 3 单降到 2 单，五个种子的结果逐字节相同；把批量间隔从 15 秒加到 60 秒，并单率也没有升高（第~\ref{sec:deliv-batch} 小节）。原因是骑手带多单这件事已经由“把新订单插进已有计划”完成了：邻店候选把正要去附近门店的骑手放进候选，插入代价自然偏向顺路的骑手。先成束再指派是在同一件事上多做了一遍。
+
+\textbf{延迟承诺。}设想是出餐还早的订单先不定下骑手，留给后面的批次重新安排。关掉之后准时率的变化是 <<dabl+d1:base/D4@commit=false vs base/D4:on_time_rate|pct2+ci>> 个百分点，配送时长的均值反而短 <<dabl+d1:base/D4 vs base/D4@commit=false:duration_mean_s|1ci>> 秒。D4 的收益来自承诺缓冲，即推演时把承诺时刻提前 300 秒，让匹配更早地照顾快要超时的订单。参数选择时得到的出餐缓冲最优值为零，也指向同一个方向：对冲的对象是整条配送链路上的延误，不是出餐估计的误差。
+
+\textbf{分区定价。}设想是按分区的运力稀缺度给骑手时间定价，稀缺的分区少派远单。关掉之后准时率高 <<dabl+d1:base/D5@zone_price=false vs base/D5:on_time_rate|pct2ci>> 个百分点，区间刚好不含零。全局的骑手时间计价是有用的（关掉之后是 <<dabl+d1:base/D3@lambda_max=0 vs base/D3:on_time_rate|pct2+ci>> 个百分点），按分区细化没有带来更多。可能的原因是分区的稀缺度用的是未来半小时的期望需求，而午高峰时全城同时紧张，各分区之间的差别不大；这个解释没有另外验证。
+
+这三处的共同点是：设计时按文献里的做法把机制逐个加进来，没有先问一句“这个机制要解决的问题，前面的机制是不是已经顺带解决了”。结果不影响推荐方案的效果，但推荐方案比它需要的更复杂，这一点在方案建议里说明（第~\ref{sec:conclusion} 节）。消融只在标称场景做过，高负载下的情况没有检验。
+
+\subsection{网约车阶梯上与预期不符的几处}\label{sec:neg-misc}
+
+\textbf{电量感知规则的收益小，方向也与预期不同。}设计时参照 \citet{afeche2026} 的结构性结论，预期电池越小、充电站越远，按电量区别对待车辆越有价值。实验中，规则一在标称场景只多 <<h1:base/R4-H1 vs base/R3:profit_adj_wan|2ci>> 万元，在电池 30 千瓦时、全城 20 个场站的条件下反而少 <<h4:base+ridehail.vehicle.battery_kwh=30,ridehail.stations.layout=depot,ridehail.stations.count=20/R3 vs base+ridehail.vehicle.battery_kwh=30,ridehail.stations.layout=depot,ridehail.stations.count=20/R4-H1:profit_adj_wan|2ci>> 万元（第~\ref{sec:ride-soc} 小节）；它明显有用的只有桩数很少的充电偏紧场景（多 <<h1:tight/R4-H1 vs tight/R3:profit_adj_wan|2ci>> 万元），作用是把充电需求在时间上摊开、缩短排队，与“离站远”无关。规则二在标称和充电偏紧两个场景里都是小幅的负值（<<h1:base/R4-H2 vs base/R3:profit_adj_wan|2+ci>> 和 <<h1:tight/R4-H2 vs tight/R3:profit_adj_wan|2+ci>> 万元）。在电池 30 千瓦时的两个条件下它是很小的正值，幅度不到利润的千分之二（第~\ref{sec:ride-soc} 小节）。本文的两条规则用的是固定的电量门槛和以到站路程代替的敏感度，是原始策略的简化；想换成由对偶变量给出的敏感度，又遇到上一小节所说的问题。所以这里能下的结论只是：这种简化实现在本文的环境里没有复现文献中的收益。
+
+\textbf{排队感知选站和对偶终端价值在标称场景里是负的。}R2 相对 R1 是 <<h1:base/R2 vs base/R1:profit_adj_wan|2+ci>> 万元，R6-LP 相对 R5 是 <<h1:base/R6-LP vs base/R5:profit_adj_wan|2+ci>> 万元；同样的两步在充电偏紧场景里是 <<h1:tight/R2 vs tight/R1:profit_adj_wan|2+ci>> 和 <<h1:tight/R6-LP vs tight/R5:profit_adj_wan|2+ci>> 万元。两个机制处理的都是充电资源的稀缺，充电不构成约束时它们没有可以挣的东西，还会带来一点副作用（R2 把充电提早到了较贵的时段，R6-LP 的等待时间略长）。这提醒阶梯上“每一级继承上一级的全部机制”的做法并不保证每一级都更好，机制是否值得打开取决于场景。单种子验收时曾把 R6-LP 在标称场景的结果记为“与 R5 持平”，十个种子下它是显著的小幅负值，以后者为准。
+
+\textbf{滚动规划用默认参数没有达到运行时间的目标。}验收项 A7 的目标是带前瞻的策略一次 24 小时的运行不超过 5 分钟。批量实验中（多个进程并行）R5 一次运行约 <<h1:base/R5:run_s|0>> 秒，R6-LP 约 <<h1:base/R6-LP:run_s|0>> 秒。以标称场景种子 1 的 R5 为例，一天里规划被调用 <<json:h1/base-R5-s1/timing.json:policy.onPlan.calls|0>> 次，其中求解线性规划 <<json:h1/base-R5-s1/timing.json:diag.lpSolves|0>> 次，单次规划耗时的 95 分位数是 <<json:h1/base-R5-s1/timing.json:policy.onPlan.p95_ms|0>> 毫秒，最大 <<json:h1/base-R5-s1/timing.json:policy.onPlan.max_ms|0>> 毫秒，规划的总耗时占了运行时间的绝大部分。规划周期是 15 分钟，并行负载下单次求解最长也只有二十秒左右，在线运行不受影响；受影响的是离线实验的规模，敏感性实验因此只用了 5 个种子。全部批量实验结束之后把这一次运行单独重跑，仿真本身用了 <<json:h7solo/solo-check.json:R5.solo_run_s|0>> 秒（并行时是它的 <<json:h7solo/solo-check.json:R5.sweep_over_solo|1>> 倍），仍然超过 5 分钟。机制消融里的提速变体（终点分布的截断收紧到 0.9，时域缩短到 1.5 小时）单独运行用了 <<json:h7solo/solo-check.json:R5_fast.solo_run_s|0>> 秒，达到了目标，代价是利润少 <<habl+h1:base/R5 vs base/R5@mix_mass=0.9,lp_horizon=5400:profit_adj_wan|2ci>> 万元（3 个种子，第~\ref{sec:ride-abl} 小节）。所以这一项的结论是：默认参数没有达到，提速变体达到；本报告的批量实验用的都是默认参数。
+
+\textbf{参考上界只能作参照。}没有策略超过参考上界（验收项 A3 通过），但上界偏乐观的程度没有量化，策略与它的差距不能直接读成改进空间（第~\ref{sec:ride-ub} 小节）。
+
+\subsection{实现过程中暴露的问题}\label{sec:neg-pitfalls}
+
+表~\ref{tab:pitfalls} 列出实现过程中遇到的、对结果的正确性有实质影响的问题。它们都是在全尺寸的北京场景或带对照组的单测中暴露的，方格小城市上的常规单测没有发现其中任何一个；这也是验证分成“单测”和“全尺寸验收”两条线的理由。
+
+\begin{table}[H]\centering\small
+\caption{实现过程中暴露的问题：症状、根因和修改。}\label{tab:pitfalls}
+\begin{tabular}{L{3.9cm}L{5.4cm}L{4.9cm}}
+\toprule
+症状 & 根因 & 修改 \\
+\midrule
+批量匹配在标称规模下不终止，仿真停在早高峰 & 边权带一个大常数，量级上浮点数的最小间隔已经大于求解器判断“有改进”的容差，舍入误差被当成改进 & 边权乘 $10^{6}$ 取整，全部用整数运算；循环加上限；出问题的那一批输入留作回归测试 \\
+全日线性规划在求解器内部直接中止 & 服务变量按起点建立、终点按分布分摊，每列六十多个非零元，内点法构造起始基时把 WebAssembly 的内存用尽 & 服务变量按起讫对建立，每列至多 6 个非零元（第~\ref{sec:fluid} 小节） \\
+全日模型上内点法之后的交叉步骤失败 & 模型高度退化，内点法在接近最优处停滞，随后的单纯形收尾不收敛 & 大模型不做交叉，相对间隙到 $10^{-4}$ 即停；小模型仍做交叉，用于和手算对照 \\
+三层分区在边界附近不嵌套 & H3 的父单元在几何上不严格包含子单元，按节点坐标各自取上层单元会与按层级取的结果不同 & 上层分区一律由分辨率 8 单元的父单元推出，并用单测固定 \\
+外卖午高峰大量骑手空闲，而订单压在少数骑手手里 & 每个订单只取离门店最近的若干名骑手作候选，热门门店周围最近的都是已经排满的骑手 & 手上有单的骑手和空闲骑手分开取候选，各有名额 \\
+高负载下结成的订单束一次也派不出去 & 骑手计划里的空位一次只腾出一个，单个订单每批都在争，两单以上的束始终插不进去 & 整束在本轮找不到骑手时当场拆开，按单指派（第~\ref{sec:delivery} 节） \\
+一批消融实验读到的是旧产物 & 任务清单里以空格结尾的行被命令行工具与下一行并成一条命令，有四次运行没有执行 & 改用带代码摘要值的批量脚本：每次运行记录代码摘要，读数之前核对产物个数、时间和摘要 \\
+诊断时现算的一个统计量事后无法复核 & 数字是临时算的，没有保存算法和结果，后来发现它只统计了价值表两层中的一层 & 进入报告的诊断数字一律由脚本生成并写成产物文件（本节第~\ref{sec:neg-td} 小节的数字出自这样的文件） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
